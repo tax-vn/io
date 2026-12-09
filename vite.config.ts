@@ -40,7 +40,6 @@ function parseColorToRgb(
 ): [number, number, number] | null {
   let c = raw.trim();
 
-  // Resolve CSS variable references like var(--color-white)
   const varMatch = c.match(/^var\(\s*(--[a-zA-Z0-9_-]+)\s*\)$/);
   if (varMatch && cssVars[varMatch[1]]) {
     c = cssVars[varMatch[1]].trim();
@@ -70,8 +69,9 @@ function parseColorToRgb(
 }
 
 /**
- * Unwraps `@layer name { ... }` blocks and converts `oklch()` + `color-mix()` + `@property`
- * into classic CSS so older Android projector WebViews (Chromium 55–110) render 100% accurately.
+ * Unwraps modern CSS v4 features (`@layer`, `@property`, `oklch()`, `color-mix()`,
+ * logical properties, `:where()`, `#0000`, `translate:`) into classic Chromium 57+ CSS
+ * so older Android projector & Smart TV WebViews render the full layout accurately.
  */
 function transformLegacyCss(css: string): string {
   // 1. Convert oklch(L C H) and oklch(L C H / A) to rgb() / rgba()
@@ -90,7 +90,7 @@ function transformLegacyCss(css: string): string {
     }
   );
 
-  // 2. Collect defined CSS color variables so color-mix(in oklab, var(--color-...) ...) resolves cleanly
+  // 2. Collect defined CSS custom properties for concrete resolution
   const cssVars: Record<string, string> = {};
   const varDefRegex = /(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]+);/g;
   let m: RegExpExecArray | null;
@@ -148,7 +148,30 @@ function transformLegacyCss(css: string): string {
     i++;
   }
 
-  // 6. Replace modern `rgb(r g b / a)` space syntax with classic `rgba(r, g, b, a)`
+  // 6. Replace `calc(var(--spacing) * N)` and plain `var(--spacing)` with concrete rem values
+  result = result.replace(
+    /calc\(\s*var\(--spacing\)\s*\*\s*(-?[0-9.]+)\s*\)/g,
+    (_m, numStr) => {
+      const val = Math.round(Number(numStr) * 0.25 * 10000) / 10000;
+      return `${val}rem`;
+    }
+  );
+  result = result.replace(/var\(--spacing\)/g, '0.25rem');
+
+  // 7. Inline static design tokens (color/radius/text/font-weight/tracking/leading/container)
+  result = result.replace(
+    /var\(\s*(--(?:color|radius|text|font-weight|tracking|leading|container)-[a-zA-Z0-9_-]+)\s*\)/g,
+    (full, varName) => cssVars[varName] || full
+  );
+
+  // 8. Replace 4-digit hex `#0000` and 8-digit hex `#RRGGBBAA` with classic rgba/transparent (Chromium < 62)
+  result = result.replace(/#0000\b/g, 'transparent');
+  result = result.replace(/#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})\b/g, (_m, r, g, b, a) => {
+    const alpha = Math.round((parseInt(a, 16) / 255) * 1000) / 1000;
+    return `rgba(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)}, ${alpha})`;
+  });
+
+  // 9. Replace modern space-slash `rgb(r g b / a)` with classic `rgba(r, g, b, a)`
   result = result.replace(
     /rgb\(\s*([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)\s*\/\s*([0-9.]+)(%?)\s*\)/g,
     (_m, r, g, b, a, aPct) => {
@@ -157,12 +180,43 @@ function transformLegacyCss(css: string): string {
     }
   );
 
+  // 10. Expand logical CSS properties (unsupported in Chromium < 87) to physical properties
+  result = result.replace(/padding-inline\s*:\s*([^;{}]+);/g, 'padding-left: $1; padding-right: $1;');
+  result = result.replace(/padding-block\s*:\s*([^;{}]+);/g, 'padding-top: $1; padding-bottom: $1;');
+  result = result.replace(/margin-inline\s*:\s*([^;{}]+);/g, 'margin-left: $1; margin-right: $1;');
+  result = result.replace(/margin-block\s*:\s*([^;{}]+);/g, 'margin-top: $1; margin-bottom: $1;');
+  result = result.replace(/inset-inline\s*:\s*([^;{}]+);/g, 'left: $1; right: $1;');
+  result = result.replace(/inset-block\s*:\s*([^;{}]+);/g, 'top: $1; bottom: $1;');
+  result = result.replace(/(^|[;{\s])inset\s*:\s*([^;{}]+);/g, '$1top: $2; right: $2; bottom: $2; left: $2;');
+  result = result.replace(/padding-inline-start\s*:\s*([^;{}]+);/g, 'padding-left: $1;');
+  result = result.replace(/padding-inline-end\s*:\s*([^;{}]+);/g, 'padding-right: $1;');
+  result = result.replace(/margin-inline-start\s*:\s*([^;{}]+);/g, 'margin-left: $1;');
+  result = result.replace(/margin-inline-end\s*:\s*([^;{}]+);/g, 'margin-right: $1;');
+
+  // 11. Convert individual `translate: X Y;` property (Chromium < 104) to `transform: translate(X, Y);`
+  result = result.replace(
+    /translate\s*:\s*var\(--tw-translate-x\)\s+var\(--tw-translate-y\)\s*;/g,
+    'transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0));'
+  );
+
+  // 12. Fix selector lists containing ::backdrop or :where() that cause Chromium < 88 to drop entire rules
+  result = result.replace(/\*\s*,\s*:after\s*,\s*:before\s*,\s*::backdrop/g, '*, :after, :before');
+  result = result.replace(
+    /button,\s*input:where\(\[type="button"\],\s*\[type="reset"\],\s*\[type="submit"\]\)/g,
+    'button, input[type="button"], input[type="reset"], input[type="submit"]'
+  );
+  result = result.replace(/:where\((\.[^\s)]+\s*>\s*:not\(:last-child\))\)/g, '$1');
+  result = result.replace(/:is\(:where\(\.group\):hover\s+([^)]+)\)/g, '.group:hover $1');
+
+  // 13. Add grid-gap fallback before gap for Chromium 57–65
+  result = result.replace(/(^|[;{\s])gap\s*:\s*([^;{}]+);/g, '$1grid-gap: $2; gap: $2;');
+
   return result;
 }
 
 /**
- * Ensures the production bundle runs smoothly on older Android projectors & Smart TV WebViews:
- * - Unwraps Tailwind v4 CSS (@layer, oklch, color-mix, @property) in both external CSS and IIFE-inlined styles
+ * Ensures the production bundle runs cleanly on older Android projectors & Smart TV WebViews:
+ * - Emits a standalone transformed CSS file (cssCodeSplit: false) AND also transforms any inlined CSS string
  * - Converts `<script type="module" crossorigin>` into classic `<script defer>` matching IIFE output
  */
 function projectorCompatPlugin(): Plugin {
@@ -175,9 +229,13 @@ function projectorCompatPlugin(): Plugin {
         if (item.type === 'asset' && item.fileName.endsWith('.css') && typeof item.source === 'string') {
           item.source = transformLegacyCss(item.source);
         } else if (item.type === 'chunk' && item.fileName.endsWith('.js')) {
+          // Match any minified or unminified style injection variable (e.g. e.textContent="/*! tailwindcss...")
           item.code = item.code.replace(
-            /(__vite_style__\.textContent\s*=\s*)("(?:\\.|[^"\\])*")/g,
+            /([a-zA-Z0-9_$]+\.textContent\s*=\s*)("(?:\\.|[^"\\])*")/g,
             (full, prefix, jsonStr) => {
+              if (!jsonStr.includes('tailwindcss') && !jsonStr.includes('@layer')) {
+                return full;
+              }
               try {
                 const rawCss = JSON.parse(jsonStr) as string;
                 const legacyCss = transformLegacyCss(rawCss);
@@ -241,9 +299,10 @@ export default defineConfig(() => {
       },
     },
     build: {
-      // Transpile JS and CSS for Android 7–11 projector WebViews (Chromium 61+)
+      // Transpile JS and CSS for Android 7–11 projector WebViews (Chromium 57–87+)
       target: ['es2015', 'chrome61'],
       cssTarget: 'chrome61',
+      cssCodeSplit: false,
       modulePreload: false,
       minify: true,
       rollupOptions: {
