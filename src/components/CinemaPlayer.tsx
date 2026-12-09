@@ -232,6 +232,7 @@ export function CinemaPlayer({
       const hls = new Hls({
         enableWorker: profile.enableWorker,
         lowLatencyMode: false,
+        progressive: true,
         maxBufferLength: profile.maxBufferLength,
         maxMaxBufferLength: profile.maxMaxBufferLength,
         backBufferLength: profile.backBufferLength,
@@ -239,9 +240,12 @@ export function CinemaPlayer({
         startFragPrefetch: profile.startFragPrefetch,
         fragLoadingMaxRetry: profile.fragLoadingMaxRetry,
         manifestLoadingMaxRetry: profile.manifestLoadingMaxRetry,
-        fragLoadingTimeOut: 20000,
-        manifestLoadingTimeOut: 15000,
-        abrEwmaDefaultEstimate: 2_500_000,
+        fragLoadingTimeOut: 15000,
+        manifestLoadingTimeOut: 12000,
+        maxStarvationDelay: 2,
+        maxLoadingDelay: 2,
+        highBufferWatchdogPeriod: 1,
+        abrEwmaDefaultEstimate: 800_000,
         capLevelToPlayerSize: true,
       });
 
@@ -702,7 +706,7 @@ export function CinemaPlayer({
       <div
         ref={containerRef}
         onMouseMove={() => revealHud(true)}
-        className="relative w-full overflow-hidden bg-black pb-[56.25%]"
+        className="relative block h-0 w-full overflow-hidden bg-black pb-[56.25%]"
       >
         {playerMode === 'hls' && episode.m3u8 ? (
           <>
@@ -847,16 +851,16 @@ export function CinemaPlayer({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between">
+                <div className="flex flex-wrap items-center">
                   <button
                     ref={playBtnRef}
                     type="button"
                     data-tv-focus="true"
                     onClick={togglePlayPause}
-                    className="flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
+                    className="mb-1.5 mr-2 flex h-10 items-center rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
                   >
-                    {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                    {isPlaying ? <Pause className="mr-1.5 h-4 w-4" /> : <Play className="mr-1.5 h-4 w-4" />}
                     <span>{isPlaying ? 'Tạm dừng' : 'Phát'}</span>
                   </button>
 
@@ -865,9 +869,9 @@ export function CinemaPlayer({
                     data-tv-focus="true"
                     onClick={() => seekBy(-10)}
                     aria-label="Tua lùi 10 giây"
-                    className="flex h-10 items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                    className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                   >
-                    <Rewind className="h-4 w-4" />
+                    <Rewind className="mr-1 h-4 w-4" />
                     <span className="font-mono tabular-nums">-10s</span>
                   </button>
 
@@ -876,9 +880,9 @@ export function CinemaPlayer({
                     data-tv-focus="true"
                     onClick={() => seekBy(10)}
                     aria-label="Tua tới 10 giây"
-                    className="flex h-10 items-center gap-1 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                    className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                   >
-                    <FastForward className="h-4 w-4" />
+                    <FastForward className="mr-1 h-4 w-4" />
                     <span className="font-mono tabular-nums">+10s</span>
                   </button>
 
@@ -888,9 +892,9 @@ export function CinemaPlayer({
                       data-tv-focus="true"
                       onClick={() => onSelectEpisode(prevEpisode)}
                       aria-label="Tập trước"
-                      className="flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                      className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                     >
-                      <SkipBack className="h-4 w-4" />
+                      <SkipBack className="mr-1.5 h-4 w-4" />
                       <span className="hidden sm:inline">Tập trước</span>
                     </button>
                   )}
@@ -901,25 +905,25 @@ export function CinemaPlayer({
                       data-tv-focus="true"
                       onClick={() => onSelectEpisode(nextEpisode)}
                       aria-label="Tập tiếp theo"
-                      className="flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                      className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                     >
-                      <SkipForward className="h-4 w-4" />
+                      <SkipForward className="mr-1.5 h-4 w-4" />
                       <span>Tập tiếp</span>
                     </button>
                   )}
 
-                  <span className="ml-1 font-mono text-xs tabular-nums text-zinc-200 whitespace-nowrap shrink-0">
+                  <span className="mb-1.5 mr-3 font-mono text-xs tabular-nums text-zinc-200 whitespace-nowrap shrink-0">
                     {formatTime(currentTime)} / {formatTime(duration)}
                   </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center">
                   <button
                     type="button"
                     data-tv-focus="true"
                     onClick={toggleMute}
                     aria-label={muted ? 'Bật tiếng' : 'Tắt tiếng'}
-                    className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 shrink-0"
+                    className="mb-1.5 mr-2 flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-white hover:bg-white/20 shrink-0"
                   >
                     {muted || volume === 0 ? (
                       <VolumeX className="h-4 w-4" />
@@ -933,9 +937,9 @@ export function CinemaPlayer({
                       type="button"
                       data-tv-focus="true"
                       onClick={cycleQuality}
-                      className="flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                      className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
                       <span className="font-mono tabular-nums">{qualityLabel}</span>
                     </button>
                   )}
@@ -944,7 +948,7 @@ export function CinemaPlayer({
                     type="button"
                     data-tv-focus="true"
                     onClick={cycleSpeed}
-                    className="flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 font-mono text-xs font-medium tabular-nums text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                    className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 font-mono text-xs font-medium tabular-nums text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                   >
                     {playbackRate}x
                   </button>
@@ -957,9 +961,9 @@ export function CinemaPlayer({
                       else enterFullscreen(containerRef.current);
                     }}
                     aria-label={isFs ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
-                    className="flex h-10 items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                    className="mb-1.5 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
                   >
-                    {isFs ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+                    {isFs ? <Minimize className="mr-1.5 h-4 w-4" /> : <Maximize className="mr-1.5 h-4 w-4" />}
                     <span className="hidden md:inline">{isFs ? 'Thu nhỏ' : 'Toàn màn hình'}</span>
                   </button>
                 </div>
@@ -970,7 +974,7 @@ export function CinemaPlayer({
             {nextCountdown !== null && nextEpisode && (
               <div
                 data-tv-modal="true"
-                className="absolute bottom-20 right-6 z-40 w-80 rounded-xl border-2 border-[#FACC15] bg-[#12141B]/95 p-5 shadow-2xl"
+                className="absolute bottom-20 right-6 z-40 w-80 rounded-xl border-2 border-[#FACC15] bg-[#12141B] p-5 shadow-2xl"
               >
                 <p className="text-xs font-medium text-zinc-400">
                   Tự động chuyển tập sau{' '}
@@ -981,7 +985,7 @@ export function CinemaPlayer({
                 <p className="mt-1 line-clamp-2 font-[var(--font-display)] text-base font-bold text-white">
                   {movie.name} — {nextEpisode.name}
                 </p>
-                <div className="mt-4 flex items-center gap-2.5">
+                <div className="mt-4 flex items-center">
                   <button
                     type="button"
                     autoFocus
@@ -990,9 +994,9 @@ export function CinemaPlayer({
                       setNextCountdown(null);
                       onSelectEpisode(nextEpisode);
                     }}
-                    className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white hover:bg-[#c80812] whitespace-nowrap"
+                    className="mr-2.5 flex h-10 flex-1 items-center justify-center rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white hover:bg-[#c80812] whitespace-nowrap"
                   >
-                    <Play className="h-4 w-4" />
+                    <Play className="mr-1.5 h-4 w-4" />
                     <span>Xem ngay</span>
                   </button>
                   <button
@@ -1026,12 +1030,12 @@ export function CinemaPlayer({
       </div>
 
       {/* External TV Apps & Stream Switching Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#232735] bg-[#101219] px-5 py-3">
-        <div className="flex min-w-0 items-center gap-2 text-sm text-zinc-300">
-          <span className="font-mono text-xs font-semibold uppercase tracking-wide text-[#FACC15]">
+      <div className="flex flex-wrap items-center justify-between border-b border-[#232735] bg-[#101219] px-5 py-3">
+        <div className="mb-1.5 mr-4 flex min-w-0 items-center text-sm text-zinc-300">
+          <span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wide text-[#FACC15]">
             {playerMode === 'hls' ? 'HLS M3U8' : 'EMBED'}
           </span>
-          <span aria-hidden="true" className="text-zinc-600">
+          <span aria-hidden="true" className="mr-2 text-zinc-600">
             ·
           </span>
           <span className="truncate font-medium text-zinc-100">
@@ -1039,13 +1043,13 @@ export function CinemaPlayer({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center">
           {episode.m3u8 && episode.embed && (
             <button
               type="button"
               data-tv-focus="true"
               onClick={() => setPlayerMode((m) => (m === 'hls' ? 'embed' : 'hls'))}
-              className="h-9 rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
+              className="mb-1.5 mr-2 h-9 rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
             >
               {playerMode === 'hls' ? 'Đổi sang Embed' : 'Đổi sang HLS'}
             </button>
@@ -1057,9 +1061,9 @@ export function CinemaPlayer({
                 type="button"
                 data-tv-focus="true"
                 onClick={() => openExternalApp('vlc')}
-                className="flex h-9 items-center gap-1.5 rounded-lg bg-[#C2410C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#9A3412] whitespace-nowrap shrink-0"
+                className="mb-1.5 mr-2 flex h-9 items-center rounded-lg bg-[#C2410C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#9A3412] whitespace-nowrap shrink-0"
               >
-                <Tv className="h-3.5 w-3.5" />
+                <Tv className="mr-1.5 h-3.5 w-3.5" />
                 <span>Mở VLC</span>
               </button>
 
@@ -1067,9 +1071,9 @@ export function CinemaPlayer({
                 type="button"
                 data-tv-focus="true"
                 onClick={() => openExternalApp('mx')}
-                className="flex h-9 items-center gap-1.5 rounded-lg bg-[#0369A1] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] whitespace-nowrap shrink-0"
+                className="mb-1.5 mr-2 flex h-9 items-center rounded-lg bg-[#0369A1] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] whitespace-nowrap shrink-0"
               >
-                <Play className="h-3.5 w-3.5" />
+                <Play className="mr-1.5 h-3.5 w-3.5" />
                 <span>MX Player</span>
               </button>
 
@@ -1077,9 +1081,9 @@ export function CinemaPlayer({
                 type="button"
                 data-tv-focus="true"
                 onClick={() => openExternalApp('any')}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
+                className="mb-1.5 mr-2 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
               >
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
                 <span>App khác</span>
               </button>
 
@@ -1087,12 +1091,12 @@ export function CinemaPlayer({
                 type="button"
                 data-tv-focus="true"
                 onClick={copyM3u8}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
+                className="mb-1.5 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
               >
                 {copiedM3u8 ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" />
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
                 )}
                 <span>{copiedM3u8 ? 'Đã chép' : 'Copy M3U8'}</span>
               </button>

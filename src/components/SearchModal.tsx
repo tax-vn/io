@@ -50,7 +50,7 @@ export function SearchModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/82 px-4 pt-16 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 px-4 pt-16"
     >
       <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[#262B3A] bg-[#12141B] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#232735] px-6 py-4">
@@ -69,8 +69,8 @@ export function SearchModal({
         </div>
 
         <div className="space-y-6 p-6">
-          <form onSubmit={handleSubmit} className="flex items-center gap-3">
-            <div className="relative flex-1">
+          <form onSubmit={handleSubmit} className="flex items-center">
+            <div className="relative mr-3 flex-1">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-zinc-400" />
               <input
                 ref={inputRef}
@@ -94,13 +94,13 @@ export function SearchModal({
 
           {recentSearches.length > 0 && (
             <div>
-              <div className="mb-3 flex items-center gap-2 text-xs font-medium text-zinc-400">
-                <Clock className="h-3.5 w-3.5" />
+              <div className="mb-3 flex items-center text-xs font-medium text-zinc-400">
+                <Clock className="mr-2 h-3.5 w-3.5" />
                 <span>Tìm kiếm gần đây (chọn nhanh bằng điều khiển)</span>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap">
                 {recentSearches.map((item) => (
-                  <div key={item} className="flex items-center overflow-hidden rounded-lg border border-[#262B3A] bg-[#191C26]">
+                  <div key={item} className="mb-2 mr-2 flex items-center overflow-hidden rounded-lg border border-[#262B3A] bg-[#191C26]">
                     <button
                       type="button"
                       data-tv-focus="true"
@@ -129,20 +129,21 @@ export function SearchModal({
 
           <div>
             <p className="mb-3 text-xs font-medium text-zinc-400">Gợi ý tìm nhanh</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="-mx-1 flex flex-wrap">
               {QUICK_SUGGESTIONS.map((term) => (
-                <button
-                  key={term}
-                  type="button"
-                  data-tv-focus="true"
-                  onClick={() => {
-                    onSubmitSearch(term);
-                    onClose();
-                  }}
-                  className="h-10 rounded-lg border border-[#262B3A] bg-[#191C26] px-3 text-left text-sm font-medium text-zinc-200 transition-colors hover:bg-[#232735] whitespace-nowrap truncate"
-                >
-                  {term}
-                </button>
+                <div key={term} className="mb-2 w-1/2 px-1 sm:w-1/4">
+                  <button
+                    type="button"
+                    data-tv-focus="true"
+                    onClick={() => {
+                      onSubmitSearch(term);
+                      onClose();
+                    }}
+                    className="h-10 w-full rounded-lg border border-[#262B3A] bg-[#191C26] px-3 text-left text-sm font-medium text-zinc-200 transition-colors hover:bg-[#232735] whitespace-nowrap truncate"
+                  >
+                    {term}
+                  </button>
+                </div>
               ))}
             </div>
           </div>

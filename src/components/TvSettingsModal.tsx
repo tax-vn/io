@@ -58,8 +58,8 @@ export function TvSettingsModal({
     },
     {
       key: 'webpOptimization',
-      title: 'Tối ưu ảnh poster WebP nhẹ RAM',
-      desc: 'Chuyển poster sang chuẩn WebP nén nhẹ giúp trình duyệt máy chiếu cuộn mượt và tiết kiệm bộ nhớ.',
+      title: 'Nén ảnh poster qua proxy WebP (chỉ bật nếu mạng rất chậm)',
+      desc: 'Tắt mặc định để tải ảnh trực tiếp từ máy chủ CDN phimimg.com nhanh gấp nhiều lần trên máy chiếu.',
     },
     {
       key: 'autoFullscreen',
@@ -84,7 +84,7 @@ export function TvSettingsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/84 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 p-4"
     >
       <div className="flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#262B3A] bg-[#12141B] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#232735] px-6 py-4">
@@ -110,52 +110,53 @@ export function TvSettingsModal({
         <div className="space-y-8 overflow-y-auto p-6">
           {/* Section 1: Video Buffer Profiles */}
           <section>
-            <div className="mb-3 flex items-center gap-2">
-              <HardDrive className="h-4 w-4 text-[#FACC15]" />
+            <div className="mb-3 flex items-center">
+              <HardDrive className="mr-2 h-4 w-4 text-[#FACC15]" />
               <h3 className="font-[var(--font-display)] text-base font-semibold text-[#F4F5F7]">
                 Chế độ bộ nhớ đệm phát video (HLS Buffer)
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="-mx-1.5 flex flex-wrap">
               {PROFILE_ORDER.map((id, idx) => {
                 const prof = BUFFER_PROFILES[id];
                 const active = settings.bufferProfile === id;
                 return (
-                  <button
-                    key={id}
-                    ref={idx === 0 ? firstProfileRef : undefined}
-                    type="button"
-                    data-tv-focus="true"
-                    onClick={() => onUpdateSettings({ bufferProfile: id })}
-                    className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-colors ${
-                      active
-                        ? 'border-[#E50914] bg-[#1D1418]'
-                        : 'border-[#262B3A] bg-[#171A23] hover:bg-[#1E222E]'
-                    }`}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-[var(--font-display)] text-sm font-bold text-white">
-                          {prof.label}
-                        </span>
-                        <span
-                          className={`text-xs font-semibold ${
-                            active ? 'text-[#FACC15]' : 'text-zinc-500'
-                          }`}
-                        >
-                          {active ? 'Đang dùng' : 'Chọn'}
-                        </span>
+                  <div key={id} className="mb-3 w-full px-1.5 md:w-1/3">
+                    <button
+                      ref={idx === 0 ? firstProfileRef : undefined}
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => onUpdateSettings({ bufferProfile: id })}
+                      className={`flex h-full w-full flex-col justify-between rounded-xl border p-4 text-left transition-colors ${
+                        active
+                          ? 'border-[#E50914] bg-[#1D1418]'
+                          : 'border-[#262B3A] bg-[#171A23] hover:bg-[#1E222E]'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <span className="mr-2 font-[var(--font-display)] text-sm font-bold text-white">
+                            {prof.label}
+                          </span>
+                          <span
+                            className={`text-xs font-semibold whitespace-nowrap ${
+                              active ? 'text-[#FACC15]' : 'text-zinc-500'
+                            }`}
+                          >
+                            {active ? 'Đang dùng' : 'Chọn'}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                          {prof.description}
+                        </p>
                       </div>
-                      <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-                        {prof.description}
-                      </p>
-                    </div>
-                    <div className="mt-3 border-t border-white/8 pt-2.5 font-mono text-[11px] tabular-nums text-zinc-300">
-                      Đệm trước {prof.maxBufferLength}s · Xả đệm cũ {prof.backBufferLength}s ·{' '}
-                      {Math.round(prof.maxBufferSize / 1_000_000)}MB
-                    </div>
-                  </button>
+                      <div className="mt-3 border-t border-white/10 pt-2.5 font-mono text-[11px] tabular-nums text-zinc-300">
+                        Đệm trước {prof.maxBufferLength}s · Xả đệm cũ {prof.backBufferLength}s ·{' '}
+                        {Math.round(prof.maxBufferSize / 1_000_000)}MB
+                      </div>
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -175,9 +176,9 @@ export function TvSettingsModal({
                     type="button"
                     data-tv-focus="true"
                     onClick={() => onUpdateSettings({ [row.key]: !enabled })}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-[#1E222E]"
+                    className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors hover:bg-[#1E222E]"
                   >
-                    <div className="min-w-0">
+                    <div className="min-w-0 pr-4">
                       <div className="text-sm font-medium text-[#F4F5F7]">{row.title}</div>
                       <div className="mt-0.5 text-xs text-zinc-400">{row.desc}</div>
                     </div>
@@ -198,10 +199,10 @@ export function TvSettingsModal({
 
           {/* Section 3: Real API Cache Stats & Clear */}
           <section className="border-t border-[#232735] pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Database className="h-4 w-4 text-[#FACC15]" />
+            <div className="flex flex-wrap items-center justify-between">
+              <div className="mb-3 mr-4">
+                <div className="flex items-center">
+                  <Database className="mr-2 h-4 w-4 text-[#FACC15]" />
                   <h3 className="font-[var(--font-display)] text-base font-semibold text-[#F4F5F7]">
                     Bộ nhớ đệm API (RAM LRU + IndexedDB)
                   </h3>
@@ -218,14 +219,14 @@ export function TvSettingsModal({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="mb-3 flex items-center">
                 <button
                   type="button"
                   data-tv-focus="true"
                   onClick={() => void loadStats()}
-                  className="flex h-10 items-center gap-1.5 rounded-lg border border-[#2A2F3E] bg-[#191C26] px-4 text-xs font-medium text-zinc-200 hover:bg-[#232735] whitespace-nowrap"
+                  className="mr-2 flex h-10 items-center rounded-lg border border-[#2A2F3E] bg-[#191C26] px-4 text-xs font-medium text-zinc-200 hover:bg-[#232735] whitespace-nowrap"
                 >
-                  <RefreshCw className="h-3.5 w-3.5" />
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                   <span>Cập nhật số liệu</span>
                 </button>
                 <button
@@ -233,9 +234,9 @@ export function TvSettingsModal({
                   data-tv-focus="true"
                   disabled={clearing}
                   onClick={() => void handleClearCache()}
-                  className="flex h-10 items-center gap-1.5 rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 whitespace-nowrap"
+                  className="flex h-10 items-center rounded-lg bg-[#E50914] px-4 text-xs font-semibold text-white hover:bg-[#c80812] disabled:opacity-50 whitespace-nowrap"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                   <span>{clearing ? 'Đang xóa...' : 'Xóa bộ nhớ đệm'}</span>
                 </button>
               </div>
@@ -244,8 +245,8 @@ export function TvSettingsModal({
 
           {/* Section 4: TV Remote Shortcut Reference */}
           <section className="border-t border-[#232735] pt-6">
-            <div className="mb-3 flex items-center gap-2">
-              <Keyboard className="h-4 w-4 text-[#FACC15]" />
+            <div className="mb-3 flex items-center">
+              <Keyboard className="mr-2 h-4 w-4 text-[#FACC15]" />
               <h3 className="font-[var(--font-display)] text-base font-semibold text-[#F4F5F7]">
                 Phím tắt điều khiển từ xa (Android TV / WebOS / Tizen)
               </h3>

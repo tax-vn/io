@@ -4,6 +4,7 @@ import {
   DEFAULT_IMG_CDN,
   fetchMovieDetail,
   formatTime,
+  prefetchM3u8Manifest,
   resolveRawImageUrl,
   stripHtml,
 } from '../services/api';
@@ -90,6 +91,8 @@ export function MovieDetailModal({
         const epServers = data.episodes || [];
         setServers(epServers);
 
+        let targetM3u8 = epServers[0]?.server_data?.[0]?.link_m3u8;
+
         // Pre-select server matching watch history if available
         if (historyEntry?.epServer) {
           const foundIdx = epServers.findIndex((s) => s.server_name === historyEntry.epServer);
@@ -100,8 +103,13 @@ export function MovieDetailModal({
             );
             if (epIdx >= 0) {
               setEpGroupIdx(Math.floor(epIdx / EPISODES_PER_GROUP));
+              targetM3u8 = epServers[foundIdx].server_data[epIdx]?.link_m3u8 || targetM3u8;
             }
           }
+        }
+
+        if (settings.prefetchEnabled && targetM3u8) {
+          prefetchM3u8Manifest(targetM3u8);
         }
 
         setLoading(false);
@@ -272,7 +280,7 @@ export function MovieDetailModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/88 px-3 py-5 backdrop-blur-xs sm:px-6"
+      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/90 px-3 py-5 sm:px-6"
     >
       <div className="relative my-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#262B3A] bg-[#12141B] shadow-2xl">
         <button
@@ -285,7 +293,7 @@ export function MovieDetailModal({
           }}
           aria-label="Đóng chi tiết phim"
           title="Đóng (ESC / Back)"
-          className="absolute right-3.5 top-3.5 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/75 text-white transition-colors hover:bg-[#E50914]"
+          className="absolute right-3.5 top-3.5 z-30 flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/80 text-white transition-colors hover:bg-[#E50914]"
         >
           <X className="h-5 w-5" />
         </button>
@@ -320,8 +328,8 @@ export function MovieDetailModal({
 
         <div className="p-6 sm:p-8">
           {loading ? (
-            <div className="flex flex-col gap-6 sm:flex-row">
-              <div className="h-64 w-44 shrink-0 animate-pulse rounded-xl bg-[#1A1E2A]" />
+            <div className="flex flex-col sm:flex-row">
+              <div className="mb-5 h-64 w-44 shrink-0 animate-pulse rounded-xl bg-[#1A1E2A] sm:mb-0 sm:mr-6" />
               <div className="flex-1 space-y-3">
                 <div className="h-8 w-2/3 animate-pulse rounded-lg bg-[#1A1E2A]" />
                 <div className="h-4 w-1/3 animate-pulse rounded bg-[#1A1E2A]" />
@@ -343,17 +351,15 @@ export function MovieDetailModal({
             </div>
           ) : (
             <>
-              <div className="flex flex-col gap-6 sm:flex-row">
-                <div className="w-36 shrink-0 overflow-hidden rounded-xl border border-[#262B3A] bg-[#0D0F15] sm:w-44">
-                  <div className="relative w-full pb-[150%]">
-                    <div className="absolute inset-0">
-                      <PosterImage
-                        src={movie.poster_url || movie.thumb_url}
-                        alt={movie.name}
-                        webpOptimization={settings.webpOptimization}
-                        priority
-                      />
-                    </div>
+              <div className="flex flex-col sm:flex-row">
+                <div className="mb-5 w-36 shrink-0 overflow-hidden rounded-xl border border-[#262B3A] bg-[#0D0F15] sm:mb-0 sm:mr-6 sm:w-44">
+                  <div className="relative block h-0 w-full pb-[150%]">
+                    <PosterImage
+                      src={movie.poster_url || movie.thumb_url}
+                      alt={movie.name}
+                      webpOptimization={settings.webpOptimization}
+                      priority
+                    />
                   </div>
                 </div>
 
@@ -367,11 +373,11 @@ export function MovieDetailModal({
                   )}
 
                   {metaPieces.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-300">
+                    <div className="mt-3 flex flex-wrap items-center text-sm text-zinc-300">
                       {metaPieces.map((item, idx) => (
-                        <span key={`${item}-${idx}`} className="inline-flex items-center gap-2">
+                        <span key={`${item}-${idx}`} className="mb-1 mr-2 inline-flex items-center">
                           {idx > 0 && (
-                            <span aria-hidden="true" className="text-zinc-600">
+                            <span aria-hidden="true" className="mr-2 text-zinc-600">
                               ·
                             </span>
                           )}
@@ -383,16 +389,16 @@ export function MovieDetailModal({
                     </div>
                   )}
 
-                  <div className="mt-5 flex flex-wrap items-center gap-3">
+                  <div className="mt-5 flex flex-wrap items-center">
                     {hasAnyEpisode && (
                       <button
                         ref={primaryActionRef}
                         type="button"
                         data-tv-focus="true"
                         onClick={handleWatchPrimary}
-                        className="flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
+                        className="mb-2 mr-3 flex h-11 items-center rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
                       >
-                        <Play className="h-4 w-4 fill-current" />
+                        <Play className="mr-2 h-4 w-4 fill-current" />
                         <span>
                           {historyEntry
                             ? `Xem tiếp · ${historyEntry.epName}${
@@ -410,13 +416,13 @@ export function MovieDetailModal({
                       type="button"
                       data-tv-focus="true"
                       onClick={() => onToggleFavorite(movie, resolvedPoster)}
-                      className={`flex h-11 items-center gap-2 rounded-lg border px-5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`mb-2 flex h-11 items-center rounded-lg border px-5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                         isFavorite
                           ? 'border-[#BE123C] bg-[#BE123C] text-white'
                           : 'border-[#2A2F3E] bg-[#191C26] text-zinc-100 hover:bg-[#232735]'
                       }`}
                     >
-                      <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
+                      <Heart className={`mr-2 h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
                       <span>{isFavorite ? 'Đã yêu thích' : 'Yêu thích'}</span>
                     </button>
                   </div>
@@ -452,8 +458,8 @@ export function MovieDetailModal({
                   <p className="text-sm text-zinc-400">Phim hiện chưa có tập phát sóng.</p>
                 ) : (
                   <>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-between">
+                      <div className="flex flex-wrap items-center">
                         {servers.map((srv, idx) => {
                           const selected = idx === selectedServerIdx;
                           return (
@@ -465,7 +471,7 @@ export function MovieDetailModal({
                                 setSelectedServerIdx(idx);
                                 setEpGroupIdx(0);
                               }}
-                              className={`h-10 rounded-lg border px-4 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                              className={`mb-2 mr-2 h-10 rounded-lg border px-4 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
                                 selected
                                   ? 'border-[#FACC15] bg-[#1F2330] text-[#FACC15]'
                                   : 'border-[#262B3A] bg-[#161922] text-zinc-300 hover:bg-[#1E222E]'
@@ -479,7 +485,7 @@ export function MovieDetailModal({
                       </div>
 
                       {totalGroups > 1 && (
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex flex-wrap items-center">
                           {Array.from({ length: totalGroups }).map((_, gIdx) => {
                             const startNum = gIdx * EPISODES_PER_GROUP + 1;
                             const endNum = Math.min(
@@ -493,7 +499,7 @@ export function MovieDetailModal({
                                 type="button"
                                 data-tv-focus="true"
                                 onClick={() => setEpGroupIdx(gIdx)}
-                                className={`h-9 rounded-lg border px-3 font-mono text-xs font-medium tabular-nums transition-colors whitespace-nowrap shrink-0 ${
+                                className={`mb-2 mr-1.5 h-9 rounded-lg border px-3 font-mono text-xs font-medium tabular-nums transition-colors whitespace-nowrap shrink-0 ${
                                   active
                                     ? 'border-[#E50914] bg-[#E50914] text-white'
                                     : 'border-[#262B3A] bg-[#161922] text-zinc-300 hover:bg-[#1E222E]'
@@ -507,7 +513,7 @@ export function MovieDetailModal({
                       )}
                     </div>
 
-                    <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-9">
+                    <div className="-mx-1 mt-3 flex flex-wrap">
                       {visibleEpisodes.map(({ ep, globalIndex }) => {
                         const epName = ep.name || `Tập ${globalIndex + 1}`;
                         const isPlayingNow =
@@ -515,21 +521,25 @@ export function MovieDetailModal({
                           activeEpisode?.episodeIndex === globalIndex;
                         const isWatched = historyEntry?.epName === epName;
                         return (
-                          <button
+                          <div
                             key={`${ep.slug || epName}-${globalIndex}`}
-                            type="button"
-                            data-tv-focus="true"
-                            onClick={() => startEpisode(selectedServerIdx, globalIndex)}
-                            className={`h-11 rounded-lg border px-2 text-center text-sm font-medium transition-colors truncate ${
-                              isPlayingNow
-                                ? 'border-[#E50914] bg-[#E50914] font-semibold text-white'
-                                : isWatched
-                                ? 'border-[#FACC15]/50 bg-[#1B1E2A] text-[#FACC15]'
-                                : 'border-[#262B3A] bg-[#0F1118] text-zinc-200 hover:bg-[#1B1F2C]'
-                            }`}
+                            className="mb-2 w-1/3 px-1 sm:w-1/6 md:w-[11.111%]"
                           >
-                            {epName}
-                          </button>
+                            <button
+                              type="button"
+                              data-tv-focus="true"
+                              onClick={() => startEpisode(selectedServerIdx, globalIndex)}
+                              className={`h-11 w-full rounded-lg border px-2 text-center text-sm font-medium transition-colors truncate ${
+                                isPlayingNow
+                                  ? 'border-[#E50914] bg-[#E50914] font-semibold text-white'
+                                  : isWatched
+                                  ? 'border-[#FACC15]/50 bg-[#1B1E2A] text-[#FACC15]'
+                                  : 'border-[#262B3A] bg-[#0F1118] text-zinc-200 hover:bg-[#1B1F2C]'
+                              }`}
+                            >
+                              {epName}
+                            </button>
+                          </div>
                         );
                       })}
                     </div>

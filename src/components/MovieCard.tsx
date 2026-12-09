@@ -32,10 +32,9 @@ export function MovieCard({
   const schedulePrefetch = () => {
     if (!prefetchEnabled) return;
     if (prefetchTimerRef.current) window.clearTimeout(prefetchTimerRef.current);
-    // Warm up movie detail JSON when user dwells on a card with TV remote or mouse
     prefetchTimerRef.current = window.setTimeout(() => {
       prefetchMovieDetail(movie.slug);
-    }, 280);
+    }, 220);
   };
 
   const cancelPrefetch = () => {
@@ -65,7 +64,8 @@ export function MovieCard({
   }
 
   return (
-    <div className="group relative">
+    <div className="relative w-full">
+      {/* Use block layout (not flex-col) so padding-bottom: 150% locks exact 2:3 ratio on Chromium < 84 projectors */}
       <button
         type="button"
         data-tv-focus="true"
@@ -75,25 +75,23 @@ export function MovieCard({
         onBlur={cancelPrefetch}
         onMouseEnter={schedulePrefetch}
         onMouseLeave={cancelPrefetch}
-        className="tv-card flex w-full flex-col overflow-hidden rounded-xl border border-[#232735] bg-[#12141B] text-left focus:outline-none"
+        className="tv-card block w-full overflow-hidden rounded-xl border border-[#232735] bg-[#12141B] text-left focus:outline-none"
       >
-        <div className="relative w-full overflow-hidden bg-[#0F1118] pb-[150%]">
-          <div className="absolute inset-0">
-            <PosterImage
-              src={movie.poster_url || movie.thumb_url}
-              cdn={cdn}
-              alt={movie.name}
-              webpOptimization={webpOptimization}
-              priority={priority}
-            />
-          </div>
+        <div className="relative block h-0 w-full overflow-hidden bg-[#0F1118] pb-[150%]">
+          <PosterImage
+            src={movie.poster_url || movie.thumb_url}
+            cdn={cdn}
+            alt={movie.name}
+            webpOptimization={webpOptimization}
+            priority={priority}
+          />
 
-          {/* Measured bottom contrast scrim for playback progress or episode label */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+          {/* Measured bottom contrast scrim */}
+          <div className="pointer-events-none absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
 
           {(historyMeta?.epName || movie.episode_current || movie.quality) && (
-            <div className="pointer-events-none absolute inset-x-2.5 bottom-2.5 flex items-center justify-between gap-2 text-xs font-medium text-zinc-100">
-              <span className="truncate">
+            <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-xs font-medium text-zinc-100">
+              <span className="truncate pr-2">
                 {historyMeta?.epName
                   ? `Đang xem · ${historyMeta.epName}`
                   : movie.episode_current || movie.quality}
@@ -107,20 +105,18 @@ export function MovieCard({
           )}
 
           {progressPct > 0 && (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
-              <div
-                className="h-full bg-[#E50914]"
-                style={{ width: `${progressPct}%` }}
-              />
+            <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20">
+              <div className="h-full bg-[#E50914]" style={{ width: `${progressPct}%` }} />
             </div>
           )}
         </div>
 
-        <div className="flex flex-1 flex-col justify-between gap-1 px-3 py-2.5">
-          <h3 className="line-clamp-2 font-[var(--font-display)] text-[15px] font-semibold leading-snug text-[#F4F5F7]">
+        {/* Fixed height text block ensures every card in the row aligns pixel-straight */}
+        <div className="block h-[72px] overflow-hidden px-3 py-2.5">
+          <h3 className="line-clamp-2 font-[var(--font-display)] text-[14px] font-semibold leading-[1.3] text-[#F4F5F7]">
             {movie.name}
           </h3>
-          <p className="truncate text-xs text-zinc-400">
+          <p className="mt-1 truncate text-xs text-zinc-400">
             {subMetaParts.length > 0
               ? subMetaParts.join(' · ')
               : movie.origin_name || 'Đang cập nhật'}

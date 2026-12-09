@@ -9,7 +9,7 @@ import {
 
 const LS_FAV_KEY = 'kkphim_favorites_v1';
 const LS_HIST_KEY = 'kkphim_history_v1';
-const LS_SETTINGS_KEY = 'kkphim_tv_settings_v2';
+const LS_SETTINGS_KEY = 'kkphim_tv_settings_v3';
 const LS_RECENT_SEARCH_KEY = 'kkphim_recent_searches_v2';
 // Legacy keys from original index.html for seamless migration
 const LEGACY_AUTOFS_KEY = 'kkphim_autofs_v1';
@@ -18,12 +18,12 @@ const LEGACY_AUTONEXT_KEY = 'kkphim_autonext_v1';
 export const BUFFER_PROFILES: Record<BufferProfileId, BufferProfileConfig> = {
   'projector-lite': {
     id: 'projector-lite',
-    label: 'Máy chiếu / RAM thấp',
-    shortLabel: 'RAM thấp',
+    label: 'Máy chiếu / Tải nhanh',
+    shortLabel: 'Máy chiếu',
     description:
-      'Giới hạn đệm 20s và dọn sạch bộ đệm cũ sau 15s để máy chiếu Android 1–2GB RAM không bị giật hoặc văng trình duyệt.',
-    maxBufferLength: 20,
-    maxMaxBufferLength: 35,
+      'Mở phim cực nhanh, đệm trước 22s và tự xả đệm cũ sau 15s, tắt Worker để máy chiếu Android RAM 1–2GB chạy mượt không giật.',
+    maxBufferLength: 22,
+    maxMaxBufferLength: 36,
     backBufferLength: 15,
     maxBufferSize: 24 * 1000 * 1000,
     enableWorker: false,
@@ -36,12 +36,12 @@ export const BUFFER_PROFILES: Record<BufferProfileId, BufferProfileConfig> = {
     label: 'Smart TV Tiêu chuẩn',
     shortLabel: 'Tiêu chuẩn',
     description:
-      'Đệm trước 35s với Web Worker và tự phục hồi lỗi mạng. Khuyên dùng cho Smart TV, Android Box và máy chiếu đời mới.',
-    maxBufferLength: 35,
-    maxMaxBufferLength: 60,
-    backBufferLength: 25,
-    maxBufferSize: 45 * 1000 * 1000,
-    enableWorker: true,
+      'Đệm trước 32s cân bằng tốc độ khởi chạy và độ ổn định. Phù hợp Smart TV và Android Box đời mới.',
+    maxBufferLength: 32,
+    maxMaxBufferLength: 55,
+    backBufferLength: 20,
+    maxBufferSize: 42 * 1000 * 1000,
+    enableWorker: false,
     startFragPrefetch: true,
     fragLoadingMaxRetry: 5,
     manifestLoadingMaxRetry: 4,
@@ -51,12 +51,12 @@ export const BUFFER_PROFILES: Record<BufferProfileId, BufferProfileConfig> = {
     label: 'Wi-Fi yếu / Đệm sâu',
     shortLabel: 'Đệm sâu',
     description:
-      'Tải đệm trước tới 60–120s để chống đứng hình khi mạng Wi-Fi phòng chiếu chập chờn. Cần thiết bị có từ 2GB RAM trở lên.',
-    maxBufferLength: 60,
-    maxMaxBufferLength: 120,
-    backBufferLength: 30,
-    maxBufferSize: 80 * 1000 * 1000,
-    enableWorker: true,
+      'Tải đệm trước 50–90s để chống đứng hình khi Wi-Fi chập chờn. Nên dùng cho thiết bị có từ 2GB RAM trở lên.',
+    maxBufferLength: 50,
+    maxMaxBufferLength: 90,
+    backBufferLength: 25,
+    maxBufferSize: 65 * 1000 * 1000,
+    enableWorker: false,
     startFragPrefetch: true,
     fragLoadingMaxRetry: 6,
     manifestLoadingMaxRetry: 5,
@@ -64,9 +64,9 @@ export const BUFFER_PROFILES: Record<BufferProfileId, BufferProfileConfig> = {
 };
 
 export const DEFAULT_TV_SETTINGS: TVSettings = {
-  bufferProfile: 'tv-balanced',
+  bufferProfile: 'projector-lite',
   prefetchEnabled: true,
-  webpOptimization: true,
+  webpOptimization: false,
   autoFullscreen: true,
   autoNext: true,
   showRemoteHints: true,

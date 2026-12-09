@@ -143,7 +143,7 @@ export default function App() {
       filterCountry,
       filterYear,
       page,
-      limit: 18,
+      limit: 12,
     };
 
     fetchMovieList(queryParams, {
@@ -413,22 +413,22 @@ export default function App() {
   return (
     <div className={`min-h-screen bg-[#08090C] text-[#F4F5F7] ${settings.showRemoteHints ? 'pb-16' : 'pb-10'}`}>
       {/* Top Bar: Clean 3-zone contract (Wordmark — 5 single-line nav links — 1 primary Search CTA) */}
-      <header className="sticky top-0 z-30 border-b border-[#1E222E] bg-[#08090C]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-8 px-5 py-3.5 sm:px-8">
+      <header className="sticky top-0 z-30 border-b border-[#1E222E] bg-[#08090C]">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-3.5 sm:px-8">
           <button
             type="button"
             data-tv-focus="true"
             onClick={handleHomeReset}
-            className="font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0"
+            className="mr-6 font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0"
           >
             <span className="text-[#E50914]">KK</span>Phim
           </button>
 
           <nav
             aria-label="Danh mục chính"
-            className="hidden items-center gap-6 lg:flex"
+            className="hidden items-center lg:flex"
           >
-            {PRIMARY_NAV_TABS.map((tab) => {
+            {PRIMARY_NAV_TABS.map((tab, idx) => {
               const active = mode === 'category' && category === tab.id;
               return (
                 <button
@@ -437,6 +437,8 @@ export default function App() {
                   data-tv-focus="true"
                   onClick={() => handleSelectNavTab(tab.id)}
                   className={`relative py-1.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    idx < PRIMARY_NAV_TABS.length - 1 ? 'mr-6' : ''
+                  } ${
                     active ? 'text-white' : 'text-zinc-400 hover:text-zinc-100'
                   }`}
                 >
@@ -444,7 +446,7 @@ export default function App() {
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[#E50914]"
+                      className="absolute bottom-[-4px] left-0 right-0 h-0.5 rounded-full bg-[#E50914]"
                     />
                   )}
                 </button>
@@ -456,16 +458,16 @@ export default function App() {
             type="button"
             data-tv-focus="true"
             onClick={() => openModalWithFocusMemory(() => setSearchOpen(true))}
-            className="flex h-10 items-center gap-2 rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
+            className="ml-6 flex h-10 items-center rounded-lg bg-[#E50914] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#c80812] whitespace-nowrap shrink-0"
           >
-            <Search className="h-4 w-4" />
+            <Search className="mr-2 h-4 w-4" />
             <span>Tìm phim</span>
           </button>
         </div>
 
         {/* Mobile / Narrow TV Category Row */}
-        <div className="flex items-center gap-4 overflow-x-auto border-t border-[#161923] px-5 py-2.5 lg:hidden">
-          {PRIMARY_NAV_TABS.map((tab) => {
+        <div className="flex items-center overflow-x-auto border-t border-[#161923] px-5 py-2.5 lg:hidden">
+          {PRIMARY_NAV_TABS.map((tab, idx) => {
             const active = mode === 'category' && category === tab.id;
             return (
               <button
@@ -474,8 +476,8 @@ export default function App() {
                 data-tv-focus="true"
                 onClick={() => handleSelectNavTab(tab.id)}
                 className={`text-sm font-semibold whitespace-nowrap shrink-0 ${
-                  active ? 'text-[#FACC15]' : 'text-zinc-400'
-                }`}
+                  idx < PRIMARY_NAV_TABS.length - 1 ? 'mr-5' : ''
+                } ${active ? 'text-[#FACC15]' : 'text-zinc-400'}`}
               >
                 {tab.label}
               </button>
@@ -486,20 +488,20 @@ export default function App() {
 
       {/* Workspace Control Strip: Library Tabs, TV-Friendly Filters & TV Optimization Drawer */}
       <section className="mx-auto max-w-[1440px] px-5 pt-5 sm:px-8">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1D212D] pb-4">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between border-b border-[#1D212D] pb-2.5">
+          <div className="flex flex-wrap items-center">
             <button
               type="button"
               data-tv-focus="true"
               onClick={() => handleSelectNavTab('favorites')}
-              className={`flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`mb-2 mr-2.5 flex h-10 items-center rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                 mode === 'favorites'
                   ? 'border-[#E50914] bg-[#E50914] text-white'
                   : 'border-[#232735] bg-[#12141B] text-zinc-200 hover:bg-[#191C26]'
               }`}
             >
-              <Heart className="h-4 w-4" />
-              <span>Yêu thích</span>
+              <Heart className="mr-2 h-4 w-4" />
+              <span className="mr-1.5">Yêu thích</span>
               <span className="font-mono text-xs tabular-nums opacity-80">{favorites.length}</span>
             </button>
 
@@ -507,26 +509,26 @@ export default function App() {
               type="button"
               data-tv-focus="true"
               onClick={() => handleSelectNavTab('history')}
-              className={`flex h-10 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+              className={`mb-2 mr-2.5 flex h-10 items-center rounded-lg border px-4 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                 mode === 'history'
                   ? 'border-[#E50914] bg-[#E50914] text-white'
                   : 'border-[#232735] bg-[#12141B] text-zinc-200 hover:bg-[#191C26]'
               }`}
             >
-              <Clock className="h-4 w-4" />
-              <span>Lịch sử</span>
+              <Clock className="mr-2 h-4 w-4" />
+              <span className="mr-1.5">Lịch sử</span>
               <span className="font-mono text-xs tabular-nums opacity-80">{history.length}</span>
             </button>
 
             {mode !== 'favorites' && mode !== 'history' && (
               <>
-                <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-[#232735] sm:inline-block" />
+                <span aria-hidden="true" className="mb-2 mr-2.5 hidden h-5 w-px bg-[#232735] sm:inline-block" />
 
                 <button
                   type="button"
                   data-tv-focus="true"
                   onClick={() => openModalWithFocusMemory(() => setActivePicker('category'))}
-                  className={`h-10 rounded-lg border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`mb-2 mr-2.5 h-10 rounded-lg border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     filterCategory
                       ? 'border-[#FACC15]/70 bg-[#1B1F2C] text-[#FACC15]'
                       : 'border-[#232735] bg-[#12141B] text-zinc-200 hover:bg-[#191C26]'
@@ -539,7 +541,7 @@ export default function App() {
                   type="button"
                   data-tv-focus="true"
                   onClick={() => openModalWithFocusMemory(() => setActivePicker('country'))}
-                  className={`h-10 rounded-lg border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`mb-2 mr-2.5 h-10 rounded-lg border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     filterCountry
                       ? 'border-[#FACC15]/70 bg-[#1B1F2C] text-[#FACC15]'
                       : 'border-[#232735] bg-[#12141B] text-zinc-200 hover:bg-[#191C26]'
@@ -552,7 +554,7 @@ export default function App() {
                   type="button"
                   data-tv-focus="true"
                   onClick={() => openModalWithFocusMemory(() => setActivePicker('year'))}
-                  className={`h-10 rounded-lg border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`mb-2 mr-2.5 h-10 rounded-lg border px-3.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     filterYear
                       ? 'border-[#FACC15]/70 bg-[#1B1F2C] text-[#FACC15]'
                       : 'border-[#232735] bg-[#12141B] text-zinc-200 hover:bg-[#191C26]'
@@ -566,9 +568,9 @@ export default function App() {
                     type="button"
                     data-tv-focus="true"
                     onClick={handleResetFilters}
-                    className="flex h-10 items-center gap-1.5 rounded-lg border border-[#2A2F3E] bg-[#191C26] px-3.5 text-xs font-medium text-zinc-300 hover:bg-[#232735] whitespace-nowrap shrink-0"
+                    className="mb-2 mr-2.5 flex h-10 items-center rounded-lg border border-[#2A2F3E] bg-[#191C26] px-3.5 text-xs font-medium text-zinc-300 hover:bg-[#232735] whitespace-nowrap shrink-0"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
                     <span>Đặt lại lọc</span>
                   </button>
                 )}
@@ -580,9 +582,9 @@ export default function App() {
             type="button"
             data-tv-focus="true"
             onClick={() => openModalWithFocusMemory(() => setSettingsOpen(true))}
-            className="flex h-10 items-center gap-2 rounded-lg border border-[#262B3A] bg-[#141720] px-4 text-sm font-medium text-zinc-100 transition-colors hover:bg-[#1C202C] whitespace-nowrap shrink-0"
+            className="mb-2 flex h-10 items-center rounded-lg border border-[#262B3A] bg-[#141720] px-4 text-sm font-medium text-zinc-100 transition-colors hover:bg-[#1C202C] whitespace-nowrap shrink-0"
           >
-            <SlidersHorizontal className="h-4 w-4 text-[#FACC15]" />
+            <SlidersHorizontal className="mr-2 h-4 w-4 text-[#FACC15]" />
             <span>Tối ưu TV · {activeBufferProfile.shortLabel}</span>
           </button>
         </div>
@@ -590,13 +592,13 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="mx-auto max-w-[1440px] px-5 pt-6 sm:px-8">
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-4">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="font-[var(--font-display)] text-2xl font-bold tracking-tight text-[#F4F5F7]">
+        <div className="mb-5 flex flex-wrap items-center justify-between">
+          <div className="mb-2 mr-4 flex flex-wrap items-baseline">
+            <h1 className="mr-3 font-[var(--font-display)] text-2xl font-bold tracking-tight text-[#F4F5F7]">
               {headingTitle}
             </h1>
             {activeFilterSummary.length > 0 && (
-              <span className="text-sm text-zinc-400">
+              <span className="mr-3 text-sm text-zinc-400">
                 {activeFilterSummary.join(' · ')}
               </span>
             )}
@@ -607,13 +609,13 @@ export default function App() {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="mb-2 flex items-center">
             {mode === 'search' && (
               <button
                 type="button"
                 data-tv-focus="true"
                 onClick={handleHomeReset}
-                className="h-9 rounded-lg border border-[#2A2F3E] bg-[#141720] px-3.5 text-xs font-medium text-zinc-200 hover:bg-[#1E222E] whitespace-nowrap"
+                className="mr-2 h-9 rounded-lg border border-[#2A2F3E] bg-[#141720] px-3.5 text-xs font-medium text-zinc-200 hover:bg-[#1E222E] whitespace-nowrap"
               >
                 Xóa tìm kiếm
               </button>
@@ -624,21 +626,21 @@ export default function App() {
                 type="button"
                 data-tv-focus="true"
                 onClick={() => setConfirmClearHistory(true)}
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-[#2A2F3E] bg-[#141720] px-3.5 text-xs font-medium text-zinc-200 hover:bg-[#1E222E] whitespace-nowrap"
+                className="mr-2 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#141720] px-3.5 text-xs font-medium text-zinc-200 hover:bg-[#1E222E] whitespace-nowrap"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                 <span>Xóa lịch sử</span>
               </button>
             )}
 
             {confirmClearHistory && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-zinc-300">Xóa toàn bộ lịch sử?</span>
+              <div className="mr-2 flex items-center">
+                <span className="mr-2 text-xs text-zinc-300">Xóa toàn bộ lịch sử?</span>
                 <button
                   type="button"
                   data-tv-focus="true"
                   onClick={handleClearAllHistory}
-                  className="h-9 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812]"
+                  className="mr-2 h-9 rounded-lg bg-[#E50914] px-3.5 text-xs font-semibold text-white hover:bg-[#c80812]"
                 >
                   Xác nhận xóa
                 </button>
@@ -659,28 +661,30 @@ export default function App() {
                 data-tv-focus="true"
                 onClick={() => setReloadNonce((n) => n + 1)}
                 title="Tải mới từ máy chủ"
-                className="flex h-9 items-center gap-1.5 rounded-lg border border-[#232735] bg-[#12141B] px-3 text-xs font-medium text-zinc-300 hover:bg-[#1A1E2A] whitespace-nowrap"
+                className="flex h-9 items-center rounded-lg border border-[#232735] bg-[#12141B] px-3.5 text-xs font-medium text-zinc-300 hover:bg-[#1A1E2A] whitespace-nowrap"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                 <span>Làm mới</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Movie Grid / Skeleton / Empty / Error */}
+        {/* Classic percentage flex-wrap grid guarantees razor-straight uniform banners on every Chromium version */}
         <div ref={gridContainerRef}>
           {loading ? (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="-mx-2 flex flex-wrap">
               {Array.from({ length: 12 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="overflow-hidden rounded-xl border border-[#1E222E] bg-[#12141B]"
+                  className="mb-4 w-1/2 px-2 sm:w-1/3 md:w-1/4 lg:w-1/5 xl:w-1/6"
                 >
-                  <div className="w-full animate-pulse bg-[#181C27] pb-[150%]" />
-                  <div className="space-y-2 p-3">
-                    <div className="h-4 w-4/5 animate-pulse rounded bg-[#1E222F]" />
-                    <div className="h-3 w-1/2 animate-pulse rounded bg-[#181C27]" />
+                  <div className="overflow-hidden rounded-xl border border-[#1E222E] bg-[#12141B]">
+                    <div className="block h-0 w-full animate-pulse bg-[#181C27] pb-[150%]" />
+                    <div className="h-[72px] p-3">
+                      <div className="h-4 w-4/5 animate-pulse rounded bg-[#1E222F]" />
+                      <div className="mt-2 h-3 w-1/2 animate-pulse rounded bg-[#181C27]" />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -695,9 +699,9 @@ export default function App() {
                 type="button"
                 data-tv-focus="true"
                 onClick={() => setReloadNonce((n) => n + 1)}
-                className="mt-5 flex h-11 items-center gap-2 rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white hover:bg-[#c80812]"
+                className="mt-5 flex h-11 items-center rounded-lg bg-[#E50914] px-6 text-sm font-semibold text-white hover:bg-[#c80812]"
               >
-                <RefreshCw className="h-4 w-4" />
+                <RefreshCw className="mr-2 h-4 w-4" />
                 <span>Thử tải lại</span>
               </button>
             </div>
@@ -722,28 +726,32 @@ export default function App() {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            <div className="-mx-2 flex flex-wrap">
               {displayedItems.map((movie, idx) => (
-                <MovieCard
+                <div
                   key={`${movie.slug}-${idx}`}
-                  movie={movie}
-                  cdn={mode === 'favorites' || mode === 'history' ? DEFAULT_IMG_CDN : cdnImage}
-                  historyMeta={historyMap.get(movie.slug)}
-                  webpOptimization={settings.webpOptimization}
-                  prefetchEnabled={settings.prefetchEnabled}
-                  removable={mode === 'favorites' || mode === 'history'}
-                  onRemove={
-                    mode === 'favorites'
-                      ? handleRemoveFavorite
-                      : mode === 'history'
-                      ? handleRemoveHistoryItem
-                      : undefined
-                  }
-                  onSelect={(slug) =>
-                    openModalWithFocusMemory(() => setActiveMovieSlug(slug))
-                  }
-                  priority={idx < 6}
-                />
+                  className="mb-4 w-1/2 px-2 sm:w-1/3 md:w-1/4 lg:w-1/5 xl:w-1/6"
+                >
+                  <MovieCard
+                    movie={movie}
+                    cdn={mode === 'favorites' || mode === 'history' ? DEFAULT_IMG_CDN : cdnImage}
+                    historyMeta={historyMap.get(movie.slug)}
+                    webpOptimization={settings.webpOptimization}
+                    prefetchEnabled={settings.prefetchEnabled}
+                    removable={mode === 'favorites' || mode === 'history'}
+                    onRemove={
+                      mode === 'favorites'
+                        ? handleRemoveFavorite
+                        : mode === 'history'
+                        ? handleRemoveHistoryItem
+                        : undefined
+                    }
+                    onSelect={(slug) =>
+                      openModalWithFocusMemory(() => setActiveMovieSlug(slug))
+                    }
+                    priority={idx < 4}
+                  />
+                </div>
               ))}
             </div>
           )}
@@ -751,19 +759,19 @@ export default function App() {
 
         {/* Pagination */}
         {mode !== 'favorites' && mode !== 'history' && !loading && !error && movies.length > 0 && (
-          <div className="mt-10 flex items-center justify-center gap-4">
+          <div className="mt-8 flex items-center justify-center">
             <button
               type="button"
               data-tv-focus="true"
               disabled={page <= 1}
               onClick={goPrevPage}
-              className="flex h-11 items-center gap-2 rounded-lg border border-[#262B3A] bg-[#12141B] px-5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-[#1C202C] disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap"
+              className="mr-4 flex h-11 items-center rounded-lg border border-[#262B3A] bg-[#12141B] px-5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-[#1C202C] disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft className="mr-1.5 h-4 w-4" />
               <span>Trang trước</span>
             </button>
 
-            <span className="font-mono text-sm tabular-nums text-zinc-300">
+            <span className="mr-4 font-mono text-sm tabular-nums text-zinc-300">
               Trang {page} / {totalPages}
             </span>
 
@@ -772,10 +780,10 @@ export default function App() {
               data-tv-focus="true"
               disabled={page >= totalPages}
               onClick={goNextPage}
-              className="flex h-11 items-center gap-2 rounded-lg border border-[#262B3A] bg-[#12141B] px-5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-[#1C202C] disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap"
+              className="flex h-11 items-center rounded-lg border border-[#262B3A] bg-[#12141B] px-5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-[#1C202C] disabled:cursor-not-allowed disabled:opacity-35 whitespace-nowrap"
             >
               <span>Trang sau</span>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="ml-1.5 h-4 w-4" />
             </button>
           </div>
         )}
@@ -783,25 +791,25 @@ export default function App() {
 
       {/* Optional Quiet Remote Control Hint Bar (User-toggleable in Settings) */}
       {settings.showRemoteHints && (
-        <footer className="fixed inset-x-0 bottom-0 z-20 hidden border-t border-[#1D212D] bg-[#08090C]/95 px-6 py-2 text-center text-xs text-zinc-400 backdrop-blur-sm md:block">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center gap-x-5 gap-y-1">
-            <span>
-              <strong className="font-mono text-[#FACC15]">▲ ▼ ◀ ▶</strong> Di chuyển
+        <footer className="fixed bottom-0 left-0 right-0 z-20 hidden border-t border-[#1D212D] bg-[#08090C] px-6 py-2.5 text-center text-xs text-zinc-400 md:block">
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-center">
+            <span className="mx-3">
+              <strong className="mr-1 font-mono text-[#FACC15]">▲ ▼ ◀ ▶</strong>Di chuyển
             </span>
-            <span>
-              <strong className="font-mono text-[#FACC15]">OK</strong> Chọn / Phát-Dừng
+            <span className="mx-3">
+              <strong className="mr-1 font-mono text-[#FACC15]">OK</strong>Chọn / Phát-Dừng
             </span>
-            <span>
-              <strong className="font-mono text-[#FACC15]">◀ ▶</strong> Tua tăng tốc khi phát
+            <span className="mx-3">
+              <strong className="mr-1 font-mono text-[#FACC15]">◀ ▶</strong>Tua tăng tốc khi phát
             </span>
-            <span>
-              <strong className="font-mono text-[#FACC15]">CH+ / CH-</strong> Đổi trang / Đổi tập
+            <span className="mx-3">
+              <strong className="mr-1 font-mono text-[#FACC15]">CH+ / CH-</strong>Đổi trang / Đổi tập
             </span>
-            <span>
-              <strong className="font-mono text-[#FACC15]">F</strong> Toàn màn hình
+            <span className="mx-3">
+              <strong className="mr-1 font-mono text-[#FACC15]">F</strong>Toàn màn hình
             </span>
-            <span>
-              <strong className="font-mono text-[#FACC15]">Back / ESC</strong> Quay lại
+            <span className="mx-3">
+              <strong className="mr-1 font-mono text-[#FACC15]">Back / ESC</strong>Quay lại
             </span>
           </div>
         </footer>
