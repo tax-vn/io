@@ -726,7 +726,7 @@ export default function App() {
               )}
             </div>
           ) : (
-            <div className="-mx-2 flex flex-wrap">
+            <div className="-mx-2 flex flex-wrap items-start">
               {displayedItems.map((movie, idx) => (
                 <div
                   key={`${movie.slug}-${idx}`}

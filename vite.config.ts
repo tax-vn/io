@@ -90,9 +90,9 @@ function transformLegacyCss(css: string): string {
     }
   );
 
-  // 2. Collect defined CSS custom properties for concrete resolution
+  // 2. Collect defined CSS custom properties for concrete resolution (works with or without trailing semicolon)
   const cssVars: Record<string, string> = {};
-  const varDefRegex = /(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]+);/g;
+  const varDefRegex = /(--[a-zA-Z0-9_-]+)\s*:\s*([^;{}]+)(?:;|(?=\s*\}))/g;
   let m: RegExpExecArray | null;
   while ((m = varDefRegex.exec(out)) !== null) {
     cssVars[m[1]] = m[2].trim();
@@ -180,36 +180,43 @@ function transformLegacyCss(css: string): string {
     }
   );
 
-  // 10. Expand logical CSS properties (unsupported in Chromium < 87) to physical properties
-  result = result.replace(/padding-inline\s*:\s*([^;{}]+);/g, 'padding-left: $1; padding-right: $1;');
-  result = result.replace(/padding-block\s*:\s*([^;{}]+);/g, 'padding-top: $1; padding-bottom: $1;');
-  result = result.replace(/margin-inline\s*:\s*([^;{}]+);/g, 'margin-left: $1; margin-right: $1;');
-  result = result.replace(/margin-block\s*:\s*([^;{}]+);/g, 'margin-top: $1; margin-bottom: $1;');
-  result = result.replace(/inset-inline\s*:\s*([^;{}]+);/g, 'left: $1; right: $1;');
-  result = result.replace(/inset-block\s*:\s*([^;{}]+);/g, 'top: $1; bottom: $1;');
-  result = result.replace(/(^|[;{\s])inset\s*:\s*([^;{}]+);/g, '$1top: $2; right: $2; bottom: $2; left: $2;');
-  result = result.replace(/padding-inline-start\s*:\s*([^;{}]+);/g, 'padding-left: $1;');
-  result = result.replace(/padding-inline-end\s*:\s*([^;{}]+);/g, 'padding-right: $1;');
-  result = result.replace(/margin-inline-start\s*:\s*([^;{}]+);/g, 'margin-left: $1;');
-  result = result.replace(/margin-inline-end\s*:\s*([^;{}]+);/g, 'margin-right: $1;');
+  // 10. Expand ALL logical CSS properties (unsupported in Chromium < 87) to physical properties.
+  //     Handles BOTH trailing `;` AND end-of-declaration before `}` (minified CSS on Vite 8.4+).
+  result = result.replace(/padding-inline-start\s*:\s*([^;{}]+)(;?)/g, 'padding-left:$1$2');
+  result = result.replace(/padding-inline-end\s*:\s*([^;{}]+)(;?)/g, 'padding-right:$1$2');
+  result = result.replace(/padding-block-start\s*:\s*([^;{}]+)(;?)/g, 'padding-top:$1$2');
+  result = result.replace(/padding-block-end\s*:\s*([^;{}]+)(;?)/g, 'padding-bottom:$1$2');
+  result = result.replace(/margin-inline-start\s*:\s*([^;{}]+)(;?)/g, 'margin-left:$1$2');
+  result = result.replace(/margin-inline-end\s*:\s*([^;{}]+)(;?)/g, 'margin-right:$1$2');
+  result = result.replace(/margin-block-start\s*:\s*([^;{}]+)(;?)/g, 'margin-top:$1$2');
+  result = result.replace(/margin-block-end\s*:\s*([^;{}]+)(;?)/g, 'margin-bottom:$1$2');
 
-  // 11. Convert individual `translate: X Y;` property (Chromium < 104) to `transform: translate(X, Y);`
+  result = result.replace(/padding-inline\s*:\s*([^;{}]+)(;?)/g, 'padding-left:$1;padding-right:$1$2');
+  result = result.replace(/padding-block\s*:\s*([^;{}]+)(;?)/g, 'padding-top:$1;padding-bottom:$1$2');
+  result = result.replace(/margin-inline\s*:\s*([^;{}]+)(;?)/g, 'margin-left:$1;margin-right:$1$2');
+  result = result.replace(/margin-block\s*:\s*([^;{}]+)(;?)/g, 'margin-top:$1;margin-bottom:$1$2');
+  result = result.replace(/inset-inline\s*:\s*([^;{}]+)(;?)/g, 'left:$1;right:$1$2');
+  result = result.replace(/inset-block\s*:\s*([^;{}]+)(;?)/g, 'top:$1;bottom:$1$2');
+  result = result.replace(/(^|[;{\s])inset\s*:\s*([^;{}]+)(;?)/g, '$1top:$2;right:$2;bottom:$2;left:$2$3');
+
+  // 11. Convert individual `translate: X Y` property (Chromium < 104) to `transform: translate(X, Y)`
   result = result.replace(
-    /translate\s*:\s*var\(--tw-translate-x\)\s+var\(--tw-translate-y\)\s*;/g,
-    'transform: translate(var(--tw-translate-x, 0), var(--tw-translate-y, 0));'
+    /translate\s*:\s*var\(--tw-translate-x\)\s+var\(--tw-translate-y\)\s*(;?)/g,
+    'transform:translate(var(--tw-translate-x,0),var(--tw-translate-y,0))$1'
   );
 
   // 12. Fix selector lists containing ::backdrop or :where() that cause Chromium < 88 to drop entire rules
-  result = result.replace(/\*\s*,\s*:after\s*,\s*:before\s*,\s*::backdrop/g, '*, :after, :before');
+  result = result.replace(/\*\s*,\s*:after\s*,\s*:before\s*,\s*::backdrop/g, '*,:after,:before');
+  result = result.replace(/\*\s*,\s*:before\s*,\s*:after\s*,\s*::backdrop/g, '*,:before,:after');
   result = result.replace(
     /button,\s*input:where\(\[type="button"\],\s*\[type="reset"\],\s*\[type="submit"\]\)/g,
-    'button, input[type="button"], input[type="reset"], input[type="submit"]'
+    'button,input[type="button"],input[type="reset"],input[type="submit"]'
   );
   result = result.replace(/:where\((\.[^\s)]+\s*>\s*:not\(:last-child\))\)/g, '$1');
   result = result.replace(/:is\(:where\(\.group\):hover\s+([^)]+)\)/g, '.group:hover $1');
 
   // 13. Add grid-gap fallback before gap for Chromium 57–65
-  result = result.replace(/(^|[;{\s])gap\s*:\s*([^;{}]+);/g, '$1grid-gap: $2; gap: $2;');
+  result = result.replace(/(^|[;{\s])gap\s*:\s*([^;{}]+)(;?)/g, '$1grid-gap:$2;gap:$2$3');
 
   return result;
 }
@@ -303,6 +310,7 @@ export default defineConfig(() => {
       target: ['es2015', 'chrome61'],
       cssTarget: 'chrome61',
       cssCodeSplit: false,
+      cssMinify: false,
       modulePreload: false,
       minify: true,
       rollupOptions: {

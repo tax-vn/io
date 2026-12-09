@@ -65,17 +65,24 @@ export function MovieCard({
 
   return (
     <div className="relative w-full">
-      {/* Use block layout (not flex-col) so padding-bottom: 150% locks exact 2:3 ratio on Chromium < 84 projectors */}
-      <button
-        type="button"
+      {/* Use pure block div[role=button] (not <button> or flex-col) so 2:3 ratio and top alignment are 100% uniform on old Chromium WebViews */}
+      <div
+        role="button"
+        tabIndex={0}
         data-tv-focus="true"
         data-movie-card="true"
         onClick={() => onSelect(movie.slug)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(movie.slug);
+          }
+        }}
         onFocus={schedulePrefetch}
         onBlur={cancelPrefetch}
         onMouseEnter={schedulePrefetch}
         onMouseLeave={cancelPrefetch}
-        className="tv-card block w-full overflow-hidden rounded-xl border border-[#232735] bg-[#12141B] text-left focus:outline-none"
+        className="tv-card block w-full cursor-pointer overflow-hidden rounded-xl border border-[#232735] bg-[#12141B] text-left focus:outline-none"
       >
         <div className="relative block h-0 w-full overflow-hidden bg-[#0F1118] pb-[150%]">
           <PosterImage
@@ -122,7 +129,7 @@ export function MovieCard({
               : movie.origin_name || 'Đang cập nhật'}
           </p>
         </div>
-      </button>
+      </div>
 
       {removable && onRemove && (
         <button
