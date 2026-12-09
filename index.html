@@ -15,9 +15,105 @@
       href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html, body {
+        background-color: #08090C;
+        color: #F4F5F7;
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        font-family: "Be Vietnam Pro", Arial, Helvetica, sans-serif;
+      }
+      #kk-boot-screen {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        text-align: center;
+      }
+      #kk-boot-title {
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin-bottom: 10px;
+      }
+      #kk-boot-title span { color: #E50914; }
+      #kk-boot-msg {
+        color: #9CA3AF;
+        font-size: 15px;
+        max-width: 560px;
+        line-height: 1.5;
+      }
+      #kk-boot-err {
+        display: none;
+        margin-top: 16px;
+        padding: 12px 16px;
+        border-radius: 10px;
+        background: #1C1316;
+        border: 1px solid #7F1D1D;
+        color: #FCA5A5;
+        font-size: 13px;
+        max-width: 640px;
+        word-break: break-word;
+        text-align: left;
+      }
+      #kk-boot-retry {
+        display: none;
+        margin-top: 18px;
+        padding: 10px 22px;
+        border: none;
+        border-radius: 8px;
+        background: #E50914;
+        color: #FFFFFF;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
   </head>
   <body class="bg-[#08090C] text-[#F4F5F7] antialiased selection:bg-[#E50914] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div id="kk-boot-screen">
+        <div id="kk-boot-title"><span>KK</span>Phim TV</div>
+        <div id="kk-boot-msg">Đang khởi động ứng dụng cho máy chiếu & Smart TV...</div>
+        <div id="kk-boot-err"></div>
+        <button id="kk-boot-retry" type="button" onclick="window.location.reload()">Tải lại trang</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var shown = false;
+        function showBootError(detail) {
+          if (window.__KKPHIM_MOUNTED__) return;
+          var msg = document.getElementById('kk-boot-msg');
+          var err = document.getElementById('kk-boot-err');
+          var btn = document.getElementById('kk-boot-retry');
+          if (msg) msg.textContent = 'Trình duyệt trên thiết bị gặp lỗi khi tải ứng dụng:';
+          if (err) {
+            err.style.display = 'block';
+            err.textContent = detail + ' | UA: ' + (navigator.userAgent || '');
+          }
+          if (btn) btn.style.display = 'inline-block';
+          shown = true;
+        }
+        window.addEventListener('error', function (ev) {
+          var text = (ev && ev.message) ? ev.message : 'Lỗi tải script không xác định';
+          if (ev && ev.filename) text += ' (' + ev.filename + ':' + (ev.lineno || 0) + ')';
+          showBootError(text);
+        });
+        window.addEventListener('unhandledrejection', function (ev) {
+          var reason = ev && ev.reason ? String(ev.reason) : 'Unhandled promise rejection';
+          showBootError(reason);
+        });
+        setTimeout(function () {
+          if (!window.__KKPHIM_MOUNTED__ && !shown) {
+            showBootError('Quá thời gian khởi chạy ứng dụng (có thể trình duyệt chưa tải xong JS hoặc bộ nhớ đệm cũ).');
+          }
+        }, 9000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

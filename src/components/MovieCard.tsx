@@ -77,14 +77,16 @@ export function MovieCard({
         onMouseLeave={cancelPrefetch}
         className="tv-card flex w-full flex-col overflow-hidden rounded-xl border border-[#232735] bg-[#12141B] text-left focus:outline-none"
       >
-        <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#0F1118]">
-          <PosterImage
-            src={movie.poster_url || movie.thumb_url}
-            cdn={cdn}
-            alt={movie.name}
-            webpOptimization={webpOptimization}
-            priority={priority}
-          />
+        <div className="relative w-full overflow-hidden bg-[#0F1118] pb-[150%]">
+          <div className="absolute inset-0">
+            <PosterImage
+              src={movie.poster_url || movie.thumb_url}
+              cdn={cdn}
+              alt={movie.name}
+              webpOptimization={webpOptimization}
+              priority={priority}
+            />
+          </div>
 
           {/* Measured bottom contrast scrim for playback progress or episode label */}
           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />

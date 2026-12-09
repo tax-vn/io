@@ -345,13 +345,15 @@ export function MovieDetailModal({
             <>
               <div className="flex flex-col gap-6 sm:flex-row">
                 <div className="w-36 shrink-0 overflow-hidden rounded-xl border border-[#262B3A] bg-[#0D0F15] sm:w-44">
-                  <div className="aspect-[2/3] w-full">
-                    <PosterImage
-                      src={movie.poster_url || movie.thumb_url}
-                      alt={movie.name}
-                      webpOptimization={settings.webpOptimization}
-                      priority
-                    />
+                  <div className="relative w-full pb-[150%]">
+                    <div className="absolute inset-0">
+                      <PosterImage
+                        src={movie.poster_url || movie.thumb_url}
+                        alt={movie.name}
+                        webpOptimization={settings.webpOptimization}
+                        priority
+                      />
+                    </div>
                   </div>
                 </div>
 

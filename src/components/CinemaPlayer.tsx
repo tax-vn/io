@@ -702,7 +702,7 @@ export function CinemaPlayer({
       <div
         ref={containerRef}
         onMouseMove={() => revealHud(true)}
-        className="relative aspect-video w-full overflow-hidden bg-black"
+        className="relative w-full overflow-hidden bg-black pb-[56.25%]"
       >
         {playerMode === 'hls' && episode.m3u8 ? (
           <>
@@ -773,7 +773,7 @@ export function CinemaPlayer({
                   revealHud(false);
                 }
               }}
-              className="h-full w-full cursor-pointer bg-black focus:outline-none"
+              className="absolute inset-0 h-full w-full cursor-pointer bg-black focus:outline-none"
             />
 
             {/* Buffering spinner */}
@@ -1016,10 +1016,10 @@ export function CinemaPlayer({
             title={`${movie.name} - ${episode.name}`}
             allowFullScreen
             allow="autoplay; encrypted-media; fullscreen"
-            className="h-full w-full border-0 bg-black"
+            className="absolute inset-0 h-full w-full border-0 bg-black"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-sm text-zinc-400">
+          <div className="absolute inset-0 flex h-full w-full items-center justify-center text-sm text-zinc-400">
             Tập này chưa có nguồn phát khả dụng.
           </div>
         )}

@@ -677,7 +677,7 @@ export default function App() {
                   key={idx}
                   className="overflow-hidden rounded-xl border border-[#1E222E] bg-[#12141B]"
                 >
-                  <div className="aspect-[2/3] w-full animate-pulse bg-[#181C27]" />
+                  <div className="w-full animate-pulse bg-[#181C27] pb-[150%]" />
                   <div className="space-y-2 p-3">
                     <div className="h-4 w-4/5 animate-pulse rounded bg-[#1E222F]" />
                     <div className="h-3 w-1/2 animate-pulse rounded bg-[#181C27]" />
