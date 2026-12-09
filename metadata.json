@@ -1,0 +1,6 @@
+{
+  "name": "KKPhim TV",
+  "description": "Ứng dụng xem phim tối ưu cho máy chiếu và Smart TV với bộ nhớ đệm đa tầng, phát HLS mượt mà và điều khiển từ xa D-Pad.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

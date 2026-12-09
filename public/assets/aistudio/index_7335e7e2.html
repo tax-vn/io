@@ -1,0 +1,1893 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KKPhim </title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #0c0e14;
+      color: #f1f3f5;
+      line-height: 1.5;
+      min-height: 100vh;
+      padding-bottom: 44px;
+    }
+
+    button:focus,
+    input:focus,
+    select:focus,
+    .movie-card:focus,
+    video:focus,
+    .logo:focus {
+      outline: 3px solid #facc15 !important;
+      outline-offset: 2px;
+      box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.25);
+      z-index: 10;
+    }
+
+    .movie-card:focus {
+      transform: scale(1.04);
+      border-color: #facc15;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: #0c0e14;
+      border-bottom: 1px solid #2a2f3e;
+      padding: 14px 20px;
+    }
+
+    .header-inner {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #e50914;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+    .logo span { color: #f1f3f5; font-weight: 600; }
+    .logo small {
+      font-size: 0.7rem;
+      background: #facc15;
+      color: #000;
+      padding: 2px 5px;
+      border-radius: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      flex: 1;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+    .header-right > * { margin: 4px; }
+
+    .search-box {
+      display: flex;
+      flex: 1;
+      max-width: 380px;
+    }
+
+    .search-box input {
+      flex: 1;
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid #2a2f3e;
+      background: #161923;
+      color: #f1f3f5;
+      font-size: 0.95rem;
+      margin-right: 8px;
+    }
+
+    .btn {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #e50914;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-secondary {
+      background: #161923;
+      border: 1px solid #2a2f3e;
+      color: #f1f3f5;
+    }
+    .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
+    .btn-fav.active { background: #be123c; border-color: #be123c; color: #fff; }
+    .btn-toggle.on { background: #15803d; border-color: #15803d; color: #fff; }
+    .btn-vlc { background: #ea580c; border: 1px solid #ea580c; color: #fff; }
+    .btn-mx { background: #0284c7; border: 1px solid #0284c7; color: #fff; }
+
+    .controls-wrap {
+      max-width: 1360px;
+      margin: 16px auto 0;
+      padding: 0 20px;
+    }
+
+    .nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .tab-btn {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid #2a2f3e;
+      background: #161923;
+      color: #9aa0a6;
+      font-size: 0.88rem;
+      font-weight: 500;
+      cursor: pointer;
+      margin: 4px 8px 4px 0;
+    }
+    .tab-btn.active {
+      background: #e50914;
+      border-color: #e50914;
+      color: #fff;
+    }
+    .tab-count {
+      background: rgba(255, 255, 255, 0.18);
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      margin-left: 4px;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      background: #161923;
+      border: 1px solid #2a2f3e;
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .filter-bar select {
+      background: #0c0e14;
+      color: #f1f3f5;
+      border: 1px solid #2a2f3e;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      min-width: 150px;
+      margin: 4px 10px 4px 0;
+    }
+
+    main {
+      max-width: 1360px;
+      margin: 18px auto 40px;
+      padding: 0 20px;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      font-size: 0.95rem;
+      color: #9aa0a6;
+    }
+    .status-bar strong { color: #f1f3f5; }
+
+    /* Grid dùng Flex wrap để tương thích cả trình duyệt cũ không hỗ trợ CSS Grid */
+    .movie-grid {
+      display: flex;
+      flex-wrap: wrap;
+      margin: -9px;
+    }
+
+    .movie-card {
+      width: calc(16.666% - 18px);
+      margin: 9px;
+      background: #161923;
+      border: 2px solid #2a2f3e;
+      border-radius: 10px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    @media (max-width: 1200px) { .movie-card { width: calc(20% - 18px); } }
+    @media (max-width: 960px)  { .movie-card { width: calc(25% - 18px); } }
+    @media (max-width: 720px)  { .movie-card { width: calc(33.333% - 16px); margin: 8px; } }
+    @media (max-width: 480px)  { .movie-card { width: calc(50% - 14px); margin: 7px; } }
+
+    .poster-wrap {
+      position: relative;
+      width: 100%;
+      padding-top: 150%;
+      background: #12141c;
+      overflow: hidden;
+    }
+    .poster-wrap img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .badge-top {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(229, 9, 20, 0.94);
+      color: #fff;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      max-width: 80%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge-year {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      background: rgba(0, 0, 0, 0.8);
+      color: #fff;
+      font-size: 0.74rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .card-remove-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0, 0, 0, 0.78);
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      z-index: 3;
+    }
+
+    .progress-bar-wrap {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 5px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .progress-bar-fill {
+      height: 100%;
+      background: #e50914;
+    }
+
+    .card-body { padding: 10px 12px; }
+    .card-title {
+      font-size: 0.94rem;
+      font-weight: 600;
+      max-height: 2.8em;
+      overflow: hidden;
+    }
+    .card-origin {
+      font-size: 0.8rem;
+      color: #9aa0a6;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 3px;
+    }
+    .card-history-meta {
+      font-size: 0.78rem;
+      color: #facc15;
+      margin-top: 3px;
+    }
+
+    .pagination {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin-top: 30px;
+    }
+    .pagination > * { margin: 0 7px; }
+    .page-info { font-size: 0.95rem; color: #9aa0a6; }
+
+    .center-box {
+      text-align: center;
+      padding: 60px 20px;
+      color: #9aa0a6;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.88);
+      z-index: 100;
+      display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 20px 14px;
+      overflow-y: auto;
+    }
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: #161923;
+      border: 1px solid #2a2f3e;
+      border-radius: 14px;
+      width: 100%;
+      max-width: 1040px;
+      overflow: hidden;
+      position: relative;
+      margin: auto 0;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 20;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 1.4rem;
+      cursor: pointer;
+    }
+
+    .player-container {
+      display: none;
+      background: #000;
+      position: relative;
+      width: 100%;
+      padding-top: 56.25%;
+    }
+    .player-container.active { display: block; }
+    .player-container video,
+    .player-container iframe {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+      background: #000;
+    }
+    .player-container video.show,
+    .player-container iframe.show { display: block; }
+
+    .player-osd {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(0, 0, 0, 0.82);
+      color: #fff;
+      border: 2px solid #facc15;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      pointer-events: none;
+      display: none;
+      z-index: 30;
+    }
+    .player-osd.visible { display: block; }
+
+    .next-ep-overlay {
+      position: absolute;
+      right: 24px;
+      bottom: 64px;
+      background: rgba(15, 17, 23, 0.95);
+      border: 2px solid #facc15;
+      border-radius: 12px;
+      padding: 16px 20px;
+      z-index: 35;
+      display: none;
+      flex-direction: column;
+      min-width: 260px;
+      max-width: 360px;
+    }
+    .next-ep-overlay.active { display: flex; }
+    .next-ep-label { font-size: 0.84rem; color: #9aa0a6; margin-bottom: 6px; }
+    .next-ep-title { font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 10px; }
+    .next-ep-actions button { margin-right: 8px; }
+
+    .player-bar {
+      display: none;
+      padding: 10px 18px;
+      background: #12141c;
+      border-bottom: 1px solid #2a2f3e;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      font-size: 0.88rem;
+    }
+    .player-bar.active { display: flex; }
+    .player-controls { display: flex; flex-wrap: wrap; align-items: center; }
+    .player-controls button { margin: 4px; }
+
+    .player-badge {
+      font-size: 0.76rem;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+      background: #15803d;
+      color: #fff;
+      margin-right: 8px;
+    }
+    .player-badge.embed { background: #b45309; }
+
+    .modal-body { padding: 24px; }
+
+    .detail-header { display: flex; margin-bottom: 18px; }
+    .detail-poster {
+      width: 175px;
+      flex-shrink: 0;
+      margin-right: 20px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #2a2f3e;
+      background: #12141c;
+    }
+    .detail-poster img { width: 100%; display: block; }
+
+    .detail-info { flex: 1; }
+    .detail-info h2 { font-size: 1.5rem; margin-bottom: 4px; padding-right: 42px; }
+    .detail-origin { color: #9aa0a6; font-size: 0.96rem; margin-bottom: 12px; }
+
+    .detail-actions { margin-bottom: 12px; }
+    .detail-actions button { margin: 4px 8px 4px 0; }
+
+    .meta-tags { margin-bottom: 12px; }
+    .tag {
+      display: inline-block;
+      font-size: 0.8rem;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: #212636;
+      border: 1px solid #2a2f3e;
+      margin: 3px 6px 3px 0;
+    }
+    .tag.accent { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+    .detail-meta-list { font-size: 0.9rem; color: #9aa0a6; }
+    .detail-meta-list div { margin-bottom: 4px; }
+    .detail-meta-list strong { color: #f1f3f5; }
+
+    .detail-desc {
+      margin-top: 14px;
+      font-size: 0.94rem;
+      color: #d1d5db;
+      line-height: 1.65;
+    }
+
+    .episodes-section {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid #2a2f3e;
+    }
+    .server-block { margin-bottom: 16px; }
+    .server-name { font-size: 0.92rem; font-weight: 700; margin-bottom: 10px; color: #facc15; }
+    .ep-list { max-height: 240px; overflow-y: auto; padding: 4px; }
+    .ep-btn {
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid #2a2f3e;
+      background: #0c0e14;
+      color: #f1f3f5;
+      font-size: 0.88rem;
+      cursor: pointer;
+      margin: 4px 6px 4px 0;
+    }
+    .ep-btn.watched { border-color: #4b5563; color: #facc15; }
+    .ep-btn.playing { background: #e50914; border-color: #e50914; color: #fff; font-weight: 700; }
+
+    .tv-hints {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(12, 14, 20, 0.94);
+      border-top: 1px solid #2a2f3e;
+      padding: 7px 16px;
+      font-size: 0.78rem;
+      color: #9aa0a6;
+      text-align: center;
+      z-index: 40;
+    }
+    .tv-hints span { margin: 0 8px; }
+    .tv-hints kbd {
+      background: #212636;
+      color: #facc15;
+      border: 1px solid #2a2f3e;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 640px) {
+      .detail-header { flex-direction: column; }
+      .detail-poster { width: 130px; margin-bottom: 12px; }
+      .tv-hints { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="logo" id="logoHome" tabindex="0" role="button">KK<span>PHIM</span><small>TV</small></div>
+      <div class="header-right">
+        <form class="search-box" id="searchForm">
+          <input type="text" id="searchInput" placeholder="Nhập tên phim cần tìm..." autocomplete="off" />
+          <button type="submit" class="btn">Tìm</button>
+        </form>
+        <button class="btn btn-secondary btn-sm btn-toggle" id="autoNextToggle">⏭ Auto-Next: BẬT</button>
+        <button class="btn btn-secondary btn-sm btn-toggle" id="autoFsToggle">⛶ Auto-FS: BẬT</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="controls-wrap">
+    <nav class="nav-bar" id="navTabs">
+      <button class="tab-btn active" data-type="moi-cap-nhat">Mới cập nhật</button>
+      <button class="tab-btn" data-type="phim-le">Phim lẻ</button>
+      <button class="tab-btn" data-type="phim-bo">Phim bộ</button>
+      <button class="tab-btn" data-type="hoat-hinh">Hoạt hình</button>
+      <button class="tab-btn" data-type="tv-shows">TV Shows</button>
+      <button class="tab-btn" data-type="favorites">❤️ Yêu thích <span class="tab-count" id="favCount">0</span></button>
+      <button class="tab-btn" data-type="history">🕒 Lịch sử <span class="tab-count" id="histCount">0</span></button>
+    </nav>
+
+    <div class="filter-bar" id="filterBar">
+      <select id="filterCategory"><option value="">Tất cả thể loại</option></select>
+      <select id="filterCountry"><option value="">Tất cả quốc gia</option></select>
+      <select id="filterYear"><option value="">Tất cả năm</option></select>
+      <button class="btn btn-secondary btn-sm" id="resetFilterBtn" style="display:none;">Đặt lại bộ lọc</button>
+    </div>
+  </section>
+
+  <main>
+    <div class="status-bar">
+      <div id="listHeading">Đang tải danh sách...</div>
+      <div>
+        <button class="btn btn-secondary btn-sm" id="clearSearchBtn" style="display:none;">Xóa tìm kiếm</button>
+        <button class="btn btn-secondary btn-sm" id="clearHistoryBtn" style="display:none;">Xóa toàn bộ lịch sử</button>
+      </div>
+    </div>
+
+    <div id="contentArea"></div>
+
+    <div class="pagination" id="pagination" style="display:none;">
+      <button class="btn btn-secondary" id="prevPage">← Trang trước</button>
+      <span class="page-info" id="pageInfo">Trang 1</span>
+      <button class="btn btn-secondary" id="nextPage">Trang sau →</button>
+    </div>
+  </main>
+
+  <div class="tv-hints">
+    <span><kbd>▲ ▼ ◀ ▶</kbd> Di chuyển</span>
+    <span><kbd>OK / Enter</kbd> Chọn / Phát-Tạm dừng</span>
+    <span><kbd>◀ ▶</kbd> (khi phát) Tua ±10s</span>
+    <span><kbd>F</kbd> Toàn màn hình</span>
+    <span><kbd>Back / ESC</kbd> Quay lại</span>
+  </div>
+
+  <!-- Modal Chi tiết & Xem phim -->
+  <div class="modal-overlay" id="detailModal">
+    <div class="modal">
+      <button class="modal-close" id="closeModal" title="Đóng (ESC / Back)">×</button>
+
+      <div class="player-container" id="playerContainer">
+        <video id="hlsVideo" controls playsinline tabindex="0"></video>
+        <iframe id="playerIframe" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+        <div class="player-osd" id="playerOsd"></div>
+
+        <div class="next-ep-overlay" id="nextEpOverlay">
+          <div class="next-ep-label" id="nextEpCountdownText">Tự động chuyển tập sau 5 giây...</div>
+          <div class="next-ep-title" id="nextEpTitle">Tập tiếp theo</div>
+          <div class="next-ep-actions">
+            <button class="btn btn-sm" id="playNextNowBtn">▶ Xem ngay</button>
+            <button class="btn btn-secondary btn-sm" id="cancelNextBtn">✕ Hủy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-bar" id="playerBar">
+        <div>
+          <span class="player-badge" id="playerModeBadge">HLS M3U8</span>
+          <span id="nowPlayingText">Đang phát...</span>
+        </div>
+        <div class="player-controls">
+          <button class="btn btn-sm" id="nextEpBarBtn" style="display:none;">⏭ Tập tiếp</button>
+          <button class="btn btn-secondary btn-sm" id="fullscreenBtn">⛶ Fullscreen</button>
+          <button class="btn btn-vlc btn-sm" id="openVlcBtn">📺 VLC</button>
+          <button class="btn btn-mx btn-sm" id="openMxBtn">▶ MX Player</button>
+          <button class="btn btn-secondary btn-sm" id="openExternalBtn">📱 App khác</button>
+          <button class="btn btn-secondary btn-sm" id="switchPlayerBtn">Embed</button>
+          <button class="btn btn-secondary btn-sm" id="copyM3u8Btn">Copy M3U8</button>
+        </div>
+      </div>
+
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function (msg, url, line) {
+      var box = document.getElementById('contentArea');
+      if (box) {
+        box.innerHTML = '<div class="center-box" style="color:#f87171;">⚠️ Lỗi trình duyệt: ' + msg + ' (dòng ' + line + ')</div>';
+      }
+    };
+
+    var API_BASE = 'https://phimapi.com';
+    var DEFAULT_IMG_CDN = 'https://phimimg.com';
+    var LS_FAV_KEY = 'kkphim_favorites_v1';
+    var LS_HIST_KEY = 'kkphim_history_v1';
+    var LS_AUTOFS_KEY = 'kkphim_autofs_v1';
+    var LS_AUTONEXT_KEY = 'kkphim_autonext_v1';
+
+    var state = {
+      mode: 'category',
+      category: 'moi-cap-nhat',
+      keyword: '',
+      filterCategory: '',
+      filterCountry: '',
+      filterYear: '',
+      page: 1,
+      totalPages: 1,
+      autoFullscreen: true,
+      autoNext: true,
+      activeMovie: null,
+      activeEpisode: null,
+      activeEpBtn: null,
+      playerMode: 'hls',
+      hlsInstance: null,
+      lastSaveTime: 0,
+      lastFocusedBeforeModal: null,
+      osdTimer: null,
+      nextCountdownTimer: null,
+      nextCountdownSec: 5
+    };
+
+    try {
+      state.autoFullscreen = localStorage.getItem(LS_AUTOFS_KEY) !== '0';
+      state.autoNext = localStorage.getItem(LS_AUTONEXT_KEY) !== '0';
+    } catch (e) {}
+
+    var TAB_LABELS = {
+      'moi-cap-nhat': 'Phim mới cập nhật',
+      'phim-le': 'Phim lẻ',
+      'phim-bo': 'Phim bộ',
+      'hoat-hinh': 'Hoạt hình',
+      'tv-shows': 'TV Shows'
+    };
+
+    var FALLBACK_CATEGORIES = [
+      { slug: 'hanh-dong', name: 'Hành Động' },
+      { slug: 'tinh-cam', name: 'Tình Cảm' },
+      { slug: 'hai-huoc', name: 'Hài Hước' },
+      { slug: 'co-trang', name: 'Cổ Trang' },
+      { slug: 'tam-ly', name: 'Tâm Lý' },
+      { slug: 'hinh-su', name: 'Hình Sự' },
+      { slug: 'chien-tranh', name: 'Chiến Tranh' },
+      { slug: 'the-thao', name: 'Thể Thao' },
+      { slug: 'vo-thuat', name: 'Võ Thuật' },
+      { slug: 'vien-tuong', name: 'Viễn Tưởng' },
+      { slug: 'phieu-luu', name: 'Phiêu Lưu' },
+      { slug: 'khoa-hoc', name: 'Khoa Học' },
+      { slug: 'kinh-di', name: 'Kinh Dị' },
+      { slug: 'am-nhac', name: 'Âm Nhạc' },
+      { slug: 'than-thoai', name: 'Thần Thoại' },
+      { slug: 'tai-lieu', name: 'Tài Liệu' },
+      { slug: 'gia-dinh', name: 'Gia Đình' },
+      { slug: 'chinh-kich', name: 'Chính Kịch' },
+      { slug: 'bi-an', name: 'Bí Ẩn' },
+      { slug: 'hoc-duong', name: 'Học Đường' },
+      { slug: 'kinh-dien', name: 'Kinh Điển' }
+    ];
+
+    var FALLBACK_COUNTRIES = [
+      { slug: 'trung-quoc', name: 'Trung Quốc' },
+      { slug: 'han-quoc', name: 'Hàn Quốc' },
+      { slug: 'nhat-ban', name: 'Nhật Bản' },
+      { slug: 'au-my', name: 'Âu Mỹ' },
+      { slug: 'thai-lan', name: 'Thái Lan' },
+      { slug: 'viet-nam', name: 'Việt Nam' },
+      { slug: 'dai-loan', name: 'Đài Loan' },
+      { slug: 'hong-kong', name: 'Hồng Kông' },
+      { slug: 'an-do', name: 'Ấn Độ' },
+      { slug: 'anh', name: 'Anh' },
+      { slug: 'phap', name: 'Pháp' },
+      { slug: 'canada', name: 'Canada' },
+      { slug: 'duc', name: 'Đức' },
+      { slug: 'tay-ban-nha', name: 'Tây Ban Nha' },
+      { slug: 'nga', name: 'Nga' },
+      { slug: 'uc', name: 'Úc' },
+      { slug: 'indonesia', name: 'Indonesia' },
+      { slug: 'philippines', name: 'Philippines' }
+    ];
+
+    function $(id) { return document.getElementById(id); }
+
+    // ===== XHR GET JSON =====
+    function getJson(url, onSuccess, onError) {
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.timeout = 15000;
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            onSuccess(data);
+          } catch (e) {
+            if (onError) onError('Lỗi đọc JSON từ máy chủ');
+          }
+        } else {
+          if (onError) onError('Mã lỗi kết nối: ' + (xhr.status || 'Không có mạng / Bị chặn'));
+        }
+      };
+      xhr.ontimeout = function () {
+        if (onError) onError('Kết nối tới phimapi.com quá lâu (Timeout)');
+      };
+      xhr.onerror = function () {
+        if (onError) onError('Không thể kết nối tới phimapi.com (Kiểm tra mạng hoặc DNS)');
+      };
+      xhr.send();
+    }
+
+    // ===== Helpers =====
+    function resolveImg(url, cdn) {
+      cdn = cdn || DEFAULT_IMG_CDN;
+      if (!url) return 'https://via.placeholder.com/300x450/161923/9aa0a6?text=No+Image';
+      if (url.indexOf('http://') === 0 || url.indexOf('https://') === 0) return url;
+      return cdn.replace(/\/$/, '') + '/' + url.replace(/^\//, '');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function stripHtml(html) {
+      var div = document.createElement('div');
+      div.innerHTML = html || '';
+      return div.textContent || div.innerText || '';
+    }
+
+    function pad2(n) { return n < 10 ? '0' + n : String(n); }
+
+    function formatTime(sec) {
+      if (!sec || isNaN(sec)) return '00:00';
+      var s = Math.floor(sec);
+      var h = Math.floor(s / 3600);
+      var m = Math.floor((s % 3600) / 60);
+      var r = s % 60;
+      return h > 0 ? (h + ':' + pad2(m) + ':' + pad2(r)) : (pad2(m) + ':' + pad2(r));
+    }
+
+    function showLoading(container, text) {
+      container.innerHTML = '<div class="center-box">' + escapeHtml(text || 'Đang tải dữ liệu...') + '</div>';
+    }
+
+    function showError(container, msg) {
+      container.innerHTML = '<div class="center-box" style="color:#f87171;">⚠️ ' + escapeHtml(msg) + '</div>';
+    }
+
+    function showOsd(text) {
+      var osd = $('playerOsd');
+      osd.textContent = text;
+      osd.className = 'player-osd visible';
+      clearTimeout(state.osdTimer);
+      state.osdTimer = setTimeout(function () {
+        osd.className = 'player-osd';
+      }, 1100);
+    }
+
+    function isFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+    }
+
+    function requestFullscreenEl(el) {
+      if (!el || isFullscreen()) return;
+      var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+      if (fn) {
+        try {
+          var p = fn.call(el);
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+    }
+
+    function exitFullscreenDoc() {
+      var fn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen;
+      if (fn && isFullscreen()) {
+        try {
+          var p = fn.call(document);
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+    }
+
+    // ===== Android Intent (VLC / MX Player / App khác) =====
+    function openInExternalApp(target) {
+      var m3u8 = state.activeEpisode ? state.activeEpisode.m3u8 : '';
+      if (!m3u8) {
+        alert('Tập này không có link M3U8 để mở bằng ứng dụng ngoài.');
+        return;
+      }
+      var video = $('hlsVideo');
+      if (!video.paused) video.pause();
+      exitFullscreenDoc();
+
+      var title = (state.activeMovie ? state.activeMovie.name : 'KKPhim') + ' - ' + (state.activeEpisode ? state.activeEpisode.name : '');
+      var match = m3u8.match(/^(https?):\/\/(.+)$/i);
+      var scheme = match ? match[1].toLowerCase() : 'https';
+      var cleanUrl = match ? match[2] : m3u8.replace(/^https?:\/\//i, '');
+
+      var intentUrl = '';
+      if (target === 'vlc') {
+        intentUrl = 'intent://' + cleanUrl + '#Intent;scheme=' + scheme + ';package=org.videolan.vlc;type=video/*;S.title=' + encodeURIComponent(title) + ';end';
+      } else if (target === 'mx') {
+        intentUrl = 'intent://' + cleanUrl + '#Intent;scheme=' + scheme + ';package=com.mxtech.videoplayer.ad;type=video/*;S.title=' + encodeURIComponent(title) + ';end';
+      } else {
+        intentUrl = 'intent://' + cleanUrl + '#Intent;scheme=' + scheme + ';action=android.intent.action.VIEW;type=video/*;S.title=' + encodeURIComponent(title) + ';end';
+      }
+      window.location.href = intentUrl;
+    }
+
+    // ===== LocalStorage =====
+    function getFavorites() {
+      try { return JSON.parse(localStorage.getItem(LS_FAV_KEY)) || []; } catch (e) { return []; }
+    }
+    function saveFavorites(list) {
+      try { localStorage.setItem(LS_FAV_KEY, JSON.stringify(list)); } catch (e) {}
+      updateBadges();
+    }
+    function isFavorite(slug) {
+      var list = getFavorites();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].slug === slug) return true;
+      }
+      return false;
+    }
+
+    function toggleFavorite(movie) {
+      var list = getFavorites();
+      var exists = isFavorite(movie.slug);
+      var nextList = [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].slug !== movie.slug) nextList.push(list[i]);
+      }
+      if (!exists) {
+        nextList.unshift({
+          slug: movie.slug,
+          name: movie.name,
+          origin_name: movie.origin_name || '',
+          poster_url: resolveImg(movie.poster_url || movie.thumb_url),
+          year: movie.year || '',
+          episode_current: movie.episode_current || movie.quality || '',
+          addedAt: Date.now()
+        });
+      }
+      saveFavorites(nextList);
+      if (state.mode === 'favorites') renderLocalList('favorites');
+      return !exists;
+    }
+
+    function getHistory() {
+      try { return JSON.parse(localStorage.getItem(LS_HIST_KEY)) || []; } catch (e) { return []; }
+    }
+    function saveHistory(list) {
+      try { localStorage.setItem(LS_HIST_KEY, JSON.stringify(list.slice(0, 50))); } catch (e) {}
+      updateBadges();
+    }
+    function getMovieHistory(slug) {
+      var list = getHistory();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].slug === slug) return list[i];
+      }
+      return null;
+    }
+
+    function upsertHistory(movie, ep, currentTime, duration) {
+      if (!movie || !ep) return;
+      currentTime = currentTime || 0;
+      duration = duration || 0;
+      var list = getHistory();
+      var prev = getMovieHistory(movie.slug);
+      var keepTime = currentTime > 0 ? currentTime : (prev && prev.epName === ep.name ? prev.currentTime : 0);
+      var keepDur = duration > 0 ? duration : (prev && prev.epName === ep.name ? prev.duration : 0);
+
+      var nextList = [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].slug !== movie.slug) nextList.push(list[i]);
+      }
+      nextList.unshift({
+        slug: movie.slug,
+        name: movie.name,
+        origin_name: movie.origin_name || '',
+        poster_url: resolveImg(movie.poster_url || movie.thumb_url),
+        year: movie.year || '',
+        epName: ep.name,
+        epServer: ep.server,
+        currentTime: keepTime,
+        duration: keepDur,
+        updatedAt: Date.now()
+      });
+      saveHistory(nextList);
+    }
+
+    function updateBadges() {
+      $('favCount').textContent = getFavorites().length;
+      $('histCount').textContent = getHistory().length;
+    }
+
+    function updateToggleButtons() {
+      var fsBtn = $('autoFsToggle');
+      fsBtn.className = 'btn btn-secondary btn-sm btn-toggle' + (state.autoFullscreen ? ' on' : '');
+      fsBtn.textContent = '⛶ Auto-FS: ' + (state.autoFullscreen ? 'BẬT' : 'TẮT');
+
+      var nextBtn = $('autoNextToggle');
+      nextBtn.className = 'btn btn-secondary btn-sm btn-toggle' + (state.autoNext ? ' on' : '');
+      nextBtn.textContent = '⏭ Auto-Next: ' + (state.autoNext ? 'BẬT' : 'TẮT');
+    }
+
+    // ===== Init Filters (Đã sửa lỗi trống Thể loại & Quốc gia) =====
+    function populateSelect(selectId, defaultLabel, items) {
+      var sel = $(selectId);
+      if (!sel || !items || !items.length) return;
+      sel.innerHTML = '<option value="">' + defaultLabel + '</option>';
+      for (var i = 0; i < items.length; i++) {
+        if (!items[i] || !items[i].slug) continue;
+        var opt = document.createElement('option');
+        opt.value = items[i].slug;
+        opt.textContent = items[i].name;
+        sel.appendChild(opt);
+      }
+    }
+
+    function extractList(res) {
+      if (Array.isArray(res)) return res;
+      if (res && res.data && Array.isArray(res.data.items)) return res.data.items;
+      if (res && Array.isArray(res.items)) return res.items;
+      return [];
+    }
+
+    function initFilters() {
+      var currentYear = new Date().getFullYear();
+      var yearSelect = $('filterYear');
+      for (var y = currentYear; y >= 1990; y--) {
+        var opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = 'Năm ' + y;
+        yearSelect.appendChild(opt);
+      }
+
+      // Nạp ngay danh sách chuẩn để không bao giờ bị trống
+      populateSelect('filterCategory', 'Tất cả thể loại', FALLBACK_CATEGORIES);
+      populateSelect('filterCountry', 'Tất cả quốc gia', FALLBACK_COUNTRIES);
+
+      // Tự động cập nhật thêm từ API nếu lấy thành công
+      getJson(API_BASE + '/the-loai', function (res) {
+        var arr = extractList(res);
+        if (arr.length) populateSelect('filterCategory', 'Tất cả thể loại', arr);
+      });
+
+      getJson(API_BASE + '/quoc-gia', function (res) {
+        var arr = extractList(res);
+        if (arr.length) populateSelect('filterCountry', 'Tất cả quốc gia', arr);
+      });
+    }
+
+    function hasActiveFilters() {
+      return !!(state.filterCategory || state.filterCountry || state.filterYear);
+    }
+
+    function buildQueryString(obj) {
+      var parts = [];
+      for (var k in obj) {
+        if (obj.hasOwnProperty(k) && obj[k] !== '' && obj[k] !== null && obj[k] !== undefined) {
+          parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(obj[k]));
+        }
+      }
+      return parts.join('&');
+    }
+
+    function buildApiUrl() {
+      var q = { page: state.page, limit: 12 };
+      if (state.mode === 'search') {
+        q.keyword = state.keyword;
+        if (state.filterCategory) q.category = state.filterCategory;
+        if (state.filterCountry) q.country = state.filterCountry;
+        if (state.filterYear) q.year = state.filterYear;
+        return API_BASE + '/v1/api/tim-kiem?' + buildQueryString(q);
+      }
+      if (state.category === 'moi-cap-nhat') {
+        if (!hasActiveFilters()) return API_BASE + '/danh-sach/phim-moi-cap-nhat?page=' + state.page;
+        if (state.filterCategory) {
+          if (state.filterCountry) q.country = state.filterCountry;
+          if (state.filterYear) q.year = state.filterYear;
+          return API_BASE + '/v1/api/the-loai/' + state.filterCategory + '?' + buildQueryString(q);
+        }
+        if (state.filterCountry) {
+          if (state.filterYear) q.year = state.filterYear;
+          return API_BASE + '/v1/api/quoc-gia/' + state.filterCountry + '?' + buildQueryString(q);
+        }
+        return API_BASE + '/v1/api/nam/' + state.filterYear + '?' + buildQueryString(q);
+      }
+      if (state.filterCategory) q.category = state.filterCategory;
+      if (state.filterCountry) q.country = state.filterCountry;
+      if (state.filterYear) q.year = state.filterYear;
+      return API_BASE + '/v1/api/danh-sach/' + state.category + '?' + buildQueryString(q);
+    }
+
+    function getSelectedText(selId) {
+      var sel = $(selId);
+      return sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : '';
+    }
+
+    function getFilterSummary() {
+      var parts = [];
+      if (state.filterCategory) parts.push(getSelectedText('filterCategory'));
+      if (state.filterCountry) parts.push(getSelectedText('filterCountry'));
+      if (state.filterYear) parts.push(state.filterYear);
+      return parts.length ? ' • Lọc: <strong>' + escapeHtml(parts.join(' / ')) + '</strong>' : '';
+    }
+
+    // ===== Load Movies =====
+    function loadMovies(focusFirstCard) {
+      $('clearHistoryBtn').style.display = 'none';
+      $('resetFilterBtn').style.display = hasActiveFilters() ? 'inline-block' : 'none';
+
+      if (state.mode === 'favorites' || state.mode === 'history') {
+        $('filterBar').style.display = 'none';
+        $('clearSearchBtn').style.display = 'none';
+        $('pagination').style.display = 'none';
+        renderLocalList(state.mode);
+        return;
+      }
+
+      $('filterBar').style.display = 'flex';
+      var content = $('contentArea');
+      $('pagination').style.display = 'none';
+      showLoading(content, 'Đang tải danh sách phim...');
+
+      var filterText = getFilterSummary();
+      if (state.mode === 'search') {
+        $('listHeading').innerHTML = 'Tìm kiếm: <strong>"' + escapeHtml(state.keyword) + '"</strong>' + filterText;
+        $('clearSearchBtn').style.display = 'inline-block';
+      } else {
+        $('clearSearchBtn').style.display = 'none';
+        $('listHeading').innerHTML = 'Danh mục: <strong>' + TAB_LABELS[state.category] + '</strong>' + filterText;
+      }
+
+      getJson(buildApiUrl(), function (json) {
+        var dataNode = json.data || json;
+        var items = dataNode.items || [];
+        var cdn = dataNode.APP_DOMAIN_CDN_IMAGE || DEFAULT_IMG_CDN;
+        var pag = (dataNode.params && dataNode.params.pagination) ? dataNode.params.pagination : (json.pagination || {});
+
+        var totalItems = pag.totalItems || items.length;
+        var perPage = pag.totalItemsPerPage || 18;
+        state.totalPages = pag.totalPages || Math.max(1, Math.ceil(totalItems / perPage));
+
+        if (!items.length) {
+          content.innerHTML = '<div class="center-box">Không tìm thấy bộ phim nào phù hợp.</div>';
+          return;
+        }
+
+        renderMovieGrid(items, cdn, 'api');
+        updatePagination();
+        if (focusFirstCard) {
+          var first = content.querySelector('.movie-card');
+          if (first) first.focus();
+        }
+      }, function (errMsg) {
+        showError(content, errMsg);
+      });
+    }
+
+    function renderLocalList(type) {
+      var list = type === 'favorites' ? getFavorites() : getHistory();
+      $('listHeading').innerHTML = type === 'favorites'
+        ? 'Danh sách: <strong>❤️ Phim yêu thích (' + list.length + ')</strong>'
+        : 'Danh sách: <strong>🕒 Lịch sử xem gần đây (' + list.length + ')</strong>';
+      $('clearHistoryBtn').style.display = (type === 'history' && list.length) ? 'inline-block' : 'none';
+
+      if (!list.length) {
+        $('contentArea').innerHTML = '<div class="center-box">' +
+          (type === 'favorites' ? 'Bạn chưa lưu bộ phim yêu thích nào.' : 'Chưa có lịch sử xem phim.') +
+          '</div>';
+        return;
+      }
+      renderMovieGrid(list, DEFAULT_IMG_CDN, type);
+    }
+
+    function renderMovieGrid(items, cdn, sourceType) {
+      var grid = document.createElement('div');
+      grid.className = 'movie-grid';
+
+      for (var i = 0; i < items.length; i++) {
+        (function (m) {
+          var card = document.createElement('div');
+          card.className = 'movie-card';
+          card.tabIndex = 0;
+          card.setAttribute('role', 'button');
+
+          var poster = resolveImg(m.poster_url || m.thumb_url, cdn);
+          var badge = sourceType === 'history'
+            ? ('Đang xem: ' + (m.epName || ''))
+            : (m.episode_current || m.quality || '');
+
+          var progressHtml = '';
+          var historyMetaHtml = '';
+          if (sourceType === 'history' && m.duration > 0) {
+            var pct = Math.min(100, Math.round((m.currentTime / m.duration) * 100));
+            progressHtml = '<div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:' + pct + '%"></div></div>';
+            historyMetaHtml = '<div class="card-history-meta">' + formatTime(m.currentTime) + ' / ' + formatTime(m.duration) + '</div>';
+          } else if (sourceType === 'history' && m.epName) {
+            historyMetaHtml = '<div class="card-history-meta">' + escapeHtml(m.epName) + '</div>';
+          }
+
+          var removeBtnHtml = (sourceType === 'favorites' || sourceType === 'history')
+            ? '<button class="card-remove-btn" title="Xóa">×</button>'
+            : '';
+
+          card.innerHTML =
+            '<div class="poster-wrap">' +
+              '<img src="' + poster + '" alt="' + escapeHtml(m.name) + '" onerror="this.src=\'https://via.placeholder.com/300x450/161923/9aa0a6?text=No+Image\'" />' +
+              (badge ? '<span class="badge-top">' + escapeHtml(badge) + '</span>' : '') +
+              (m.year ? '<span class="badge-year">' + escapeHtml(m.year) + '</span>' : '') +
+              removeBtnHtml +
+              progressHtml +
+            '</div>' +
+            '<div class="card-body">' +
+              '<div class="card-title">' + escapeHtml(m.name) + '</div>' +
+              '<div class="card-origin">' + escapeHtml(m.origin_name || '') + '</div>' +
+              historyMetaHtml +
+            '</div>';
+
+          if (removeBtnHtml) {
+            var rmBtn = card.querySelector('.card-remove-btn');
+            rmBtn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              var cur = sourceType === 'favorites' ? getFavorites() : getHistory();
+              var next = [];
+              for (var j = 0; j < cur.length; j++) {
+                if (cur[j].slug !== m.slug) next.push(cur[j]);
+              }
+              if (sourceType === 'favorites') saveFavorites(next);
+              else saveHistory(next);
+              renderLocalList(sourceType);
+            });
+          }
+
+          card.addEventListener('click', function () { openMovieDetail(m.slug); });
+          card.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ') {
+              e.preventDefault();
+              openMovieDetail(m.slug);
+            }
+          });
+          grid.appendChild(card);
+        })(items[i]);
+      }
+
+      var content = $('contentArea');
+      content.innerHTML = '';
+      content.appendChild(grid);
+    }
+
+    function updatePagination() {
+      $('pagination').style.display = 'flex';
+      $('pageInfo').textContent = 'Trang ' + state.page + ' / ' + state.totalPages;
+      $('prevPage').disabled = state.page <= 1;
+      $('nextPage').disabled = state.page >= state.totalPages;
+    }
+
+    // ===== Auto-Next Episode =====
+    function getNextEpisodeButton() {
+      if (!state.activeEpBtn) return null;
+      var next = state.activeEpBtn.nextElementSibling;
+      return (next && next.className.indexOf('ep-btn') !== -1) ? next : null;
+    }
+
+    function cancelNextCountdown() {
+      if (state.nextCountdownTimer) {
+        clearInterval(state.nextCountdownTimer);
+        state.nextCountdownTimer = null;
+      }
+      $('nextEpOverlay').className = 'next-ep-overlay';
+    }
+
+    function startNextCountdown() {
+      var nextBtn = getNextEpisodeButton();
+      if (!nextBtn || !state.autoNext) return;
+
+      cancelNextCountdown();
+      state.nextCountdownSec = 5;
+      $('nextEpTitle').textContent = (state.activeMovie ? state.activeMovie.name : '') + ' — ' + nextBtn.getAttribute('data-name');
+      $('nextEpCountdownText').textContent = 'Tự động chuyển tập sau ' + state.nextCountdownSec + ' giây...';
+      $('nextEpOverlay').className = 'next-ep-overlay active';
+      $('playNextNowBtn').focus();
+
+      state.nextCountdownTimer = setInterval(function () {
+        state.nextCountdownSec--;
+        if (state.nextCountdownSec <= 0) {
+          cancelNextCountdown();
+          playNextEpisode();
+        } else {
+          $('nextEpCountdownText').textContent = 'Tự động chuyển tập sau ' + state.nextCountdownSec + ' giây...';
+        }
+      }, 1000);
+    }
+
+    function playNextEpisode() {
+      var nextBtn = getNextEpisodeButton();
+      if (!nextBtn) return;
+      cancelNextCountdown();
+      selectAndPlayButton(nextBtn);
+    }
+
+    // ===== Modal Detail & Player =====
+    function openMovieDetail(slug) {
+      state.lastFocusedBeforeModal = document.activeElement;
+      var modal = $('detailModal');
+      var body = $('modalBody');
+      resetPlayer();
+      state.activeMovie = null;
+      state.activeEpisode = null;
+      state.activeEpBtn = null;
+
+      modal.className = 'modal-overlay open';
+      document.body.style.overflow = 'hidden';
+      showLoading(body, 'Đang tải thông tin phim...');
+
+      getJson(API_BASE + '/phim/' + encodeURIComponent(slug), function (json) {
+        if (!json.status || !json.movie) {
+          showError(body, 'Không tìm thấy thông tin phim.');
+          $('closeModal').focus();
+          return;
+        }
+        state.activeMovie = json.movie;
+        renderMovieDetail(json.movie, json.episodes || []);
+        var primaryBtn = $('resumeWatchBtn') || $('watchFirstBtn') || $('closeModal');
+        if (primaryBtn) primaryBtn.focus();
+      }, function (errMsg) {
+        showError(body, 'Lỗi tải chi tiết phim: ' + errMsg);
+        $('closeModal').focus();
+      });
+    }
+
+    function joinNames(arr) {
+      if (!arr || !arr.length) return 'Đang cập nhật';
+      var out = [];
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i] && arr[i].name) out.push(arr[i].name);
+      }
+      return out.length ? out.join(', ') : 'Đang cập nhật';
+    }
+
+    function joinStrings(arr) {
+      if (!arr || !arr.length) return 'Đang cập nhật';
+      var out = [];
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i]) out.push(arr[i]);
+      }
+      return out.length ? out.join(', ') : 'Đang cập nhật';
+    }
+
+    function renderMovieDetail(movie, episodes) {
+      var categories = joinNames(movie.category);
+      var countries = joinNames(movie.country);
+      var actors = joinStrings(movie.actor);
+      var directors = joinStrings(movie.director);
+      var poster = resolveImg(movie.poster_url || movie.thumb_url);
+      var fav = isFavorite(movie.slug);
+      var hist = getMovieHistory(movie.slug);
+
+      var episodesHtml = '';
+      if (episodes.length) {
+        episodesHtml = '<div class="episodes-section">';
+        for (var s = 0; s < episodes.length; s++) {
+          var srv = episodes[s];
+          var srvName = srv.server_name || ('Server ' + (s + 1));
+          var srvData = srv.server_data || [];
+          episodesHtml += '<div class="server-block"><div class="server-name">📺 ' + escapeHtml(srvName) + '</div><div class="ep-list">';
+          for (var e = 0; e < srvData.length; e++) {
+            var ep = srvData[e];
+            var epName = ep.name || ('Tập ' + (e + 1));
+            var isWatched = hist && hist.epName === epName;
+            episodesHtml +=
+              '<button class="ep-btn' + (isWatched ? ' watched' : '') + '"' +
+              ' data-server="' + escapeHtml(srvName) + '"' +
+              ' data-name="' + escapeHtml(epName) + '"' +
+              ' data-slug="' + escapeHtml(ep.slug || epName) + '"' +
+              ' data-embed="' + escapeHtml(ep.link_embed || '') + '"' +
+              ' data-m3u8="' + escapeHtml(ep.link_m3u8 || '') + '">' +
+              escapeHtml(epName) + '</button>';
+          }
+          episodesHtml += '</div></div>';
+        }
+        episodesHtml += '</div>';
+      } else {
+        episodesHtml = '<div class="episodes-section" style="color:#9aa0a6;">Phim chưa có tập phát sóng.</div>';
+      }
+
+      var resumeBtnHtml = hist
+        ? '<button class="btn" id="resumeWatchBtn">▶ Xem tiếp: ' + escapeHtml(hist.epName) + (hist.currentTime > 5 ? ' (' + formatTime(hist.currentTime) + ')' : '') + '</button>'
+        : '<button class="btn" id="watchFirstBtn">▶ Xem ngay</button>';
+
+      $('modalBody').innerHTML =
+        '<div class="detail-header">' +
+          '<div class="detail-poster"><img src="' + poster + '" alt="' + escapeHtml(movie.name) + '" /></div>' +
+          '<div class="detail-info">' +
+            '<h2>' + escapeHtml(movie.name) + '</h2>' +
+            '<div class="detail-origin">' + escapeHtml(movie.origin_name || '') + '</div>' +
+            '<div class="detail-actions">' +
+              resumeBtnHtml +
+              '<button class="btn btn-secondary btn-fav' + (fav ? ' active' : '') + '" id="favToggleBtn">' + (fav ? '♥ Đã yêu thích' : '♡ Yêu thích') + '</button>' +
+            '</div>' +
+            '<div class="meta-tags">' +
+              (movie.quality ? '<span class="tag accent">' + escapeHtml(movie.quality) + '</span>' : '') +
+              (movie.lang ? '<span class="tag">' + escapeHtml(movie.lang) + '</span>' : '') +
+              (movie.year ? '<span class="tag">' + escapeHtml(movie.year) + '</span>' : '') +
+              (movie.time ? '<span class="tag">' + escapeHtml(movie.time) + '</span>' : '') +
+              (movie.episode_current ? '<span class="tag">' + escapeHtml(movie.episode_current) + '</span>' : '') +
+            '</div>' +
+            '<div class="detail-meta-list">' +
+              '<div><strong>Thể loại:</strong> ' + escapeHtml(categories) + '</div>' +
+              '<div><strong>Quốc gia:</strong> ' + escapeHtml(countries) + '</div>' +
+              '<div><strong>Đạo diễn:</strong> ' + escapeHtml(directors) + '</div>' +
+              '<div><strong>Diễn viên:</strong> ' + escapeHtml(actors) + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="detail-desc">' + escapeHtml(stripHtml(movie.content || 'Chưa có mô tả nội dung.')) + '</div>' +
+        episodesHtml;
+
+      $('favToggleBtn').addEventListener('click', function (ev) {
+        var nowFav = toggleFavorite(movie);
+        ev.target.className = 'btn btn-secondary btn-fav' + (nowFav ? ' active' : '');
+        ev.target.textContent = nowFav ? '♥ Đã yêu thích' : '♡ Yêu thích';
+      });
+
+      var epButtons = $('modalBody').querySelectorAll('.ep-btn');
+      for (var i = 0; i < epButtons.length; i++) {
+        (function (btn) {
+          btn.addEventListener('click', function () { selectAndPlayButton(btn); });
+        })(epButtons[i]);
+      }
+
+      var resumeBtn = $('resumeWatchBtn');
+      if (resumeBtn && epButtons.length) {
+        resumeBtn.addEventListener('click', function () {
+          var match = null;
+          for (var i = 0; i < epButtons.length; i++) {
+            if (epButtons[i].getAttribute('data-name') === hist.epName) {
+              match = epButtons[i];
+              if (epButtons[i].getAttribute('data-server') === hist.epServer) break;
+            }
+          }
+          selectAndPlayButton(match || epButtons[0]);
+        });
+      }
+      var firstBtn = $('watchFirstBtn');
+      if (firstBtn) {
+        if (!epButtons.length) firstBtn.style.display = 'none';
+        else firstBtn.addEventListener('click', function () { selectAndPlayButton(epButtons[0]); });
+      }
+    }
+
+    function selectAndPlayButton(btn) {
+      cancelNextCountdown();
+      var allBtns = $('modalBody').querySelectorAll('.ep-btn');
+      for (var i = 0; i < allBtns.length; i++) {
+        allBtns[i].className = allBtns[i].className.replace(' playing', '');
+      }
+      btn.className = 'ep-btn watched playing';
+      state.activeEpBtn = btn;
+
+      state.activeEpisode = {
+        name: btn.getAttribute('data-name'),
+        slug: btn.getAttribute('data-slug'),
+        server: btn.getAttribute('data-server'),
+        embed: btn.getAttribute('data-embed'),
+        m3u8: btn.getAttribute('data-m3u8')
+      };
+
+      state.playerMode = state.activeEpisode.m3u8 ? 'hls' : 'embed';
+      startPlayback();
+    }
+
+    function startPlayback() {
+      var ep = state.activeEpisode;
+      var movie = state.activeMovie;
+      if (!ep || !movie) return;
+
+      cancelNextCountdown();
+      destroyHls();
+      var video = $('hlsVideo');
+      var iframe = $('playerIframe');
+      video.className = '';
+      iframe.className = '';
+      iframe.src = '';
+
+      $('playerContainer').className = 'player-container active';
+      $('playerBar').className = 'player-bar active';
+      $('nowPlayingText').textContent = movie.name + ' — ' + ep.name;
+
+      var hasM3u8 = !!ep.m3u8;
+      $('copyM3u8Btn').style.display = hasM3u8 ? 'inline-block' : 'none';
+      $('openVlcBtn').style.display = hasM3u8 ? 'inline-block' : 'none';
+      $('openMxBtn').style.display = hasM3u8 ? 'inline-block' : 'none';
+      $('openExternalBtn').style.display = hasM3u8 ? 'inline-block' : 'none';
+      $('switchPlayerBtn').style.display = (ep.m3u8 && ep.embed) ? 'inline-block' : 'none';
+      $('nextEpBarBtn').style.display = getNextEpisodeButton() ? 'inline-block' : 'none';
+
+      var hist = getMovieHistory(movie.slug);
+      var resumeSec = (hist && hist.epName === ep.name && hist.currentTime > 5) ? hist.currentTime : 0;
+      upsertHistory(movie, ep, resumeSec, hist ? hist.duration : 0);
+
+      if (state.playerMode === 'hls' && ep.m3u8) {
+        $('playerModeBadge').textContent = 'HLS M3U8';
+        $('playerModeBadge').className = 'player-badge';
+        $('switchPlayerBtn').textContent = 'Embed';
+        video.className = 'show';
+        video.focus();
+
+        if (state.autoFullscreen) requestFullscreenEl($('playerContainer'));
+
+        if (typeof Hls !== 'undefined' && Hls.isSupported()) {
+          var hls = new Hls({ maxBufferLength: 15, enableWorker: false });
+          state.hlsInstance = hls;
+          hls.loadSource(ep.m3u8);
+          hls.attachMedia(video);
+
+          hls.on(Hls.Events.MANIFEST_PARSED, function () {
+            if (resumeSec > 0) video.currentTime = resumeSec;
+            var p = video.play();
+            if (p && p.catch) p.catch(function () {});
+          });
+
+          hls.on(Hls.Events.ERROR, function (ev, data) {
+            if (data && data.fatal && ep.embed) {
+              state.playerMode = 'embed';
+              startPlayback();
+            }
+          });
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = ep.m3u8;
+          video.onloadedmetadata = function () {
+            if (resumeSec > 0) video.currentTime = resumeSec;
+            var p = video.play();
+            if (p && p.catch) p.catch(function () {});
+          };
+        } else if (ep.embed) {
+          state.playerMode = 'embed';
+          startPlayback();
+          return;
+        }
+      } else if (ep.embed) {
+        $('playerModeBadge').textContent = 'EMBED';
+        $('playerModeBadge').className = 'player-badge embed';
+        $('switchPlayerBtn').textContent = 'HLS';
+        iframe.src = ep.embed;
+        iframe.className = 'show';
+        if (state.autoFullscreen) requestFullscreenEl($('playerContainer'));
+      } else {
+        alert('Tập này chưa có nguồn phát khả dụng.');
+      }
+
+      $('detailModal').scrollTop = 0;
+    }
+
+    function destroyHls() {
+      var video = $('hlsVideo');
+      try { video.pause(); } catch (e) {}
+      if (state.hlsInstance) {
+        state.hlsInstance.destroy();
+        state.hlsInstance = null;
+      }
+      video.removeAttribute('src');
+      try { video.load(); } catch (e) {}
+    }
+
+    function resetPlayer() {
+      cancelNextCountdown();
+      exitFullscreenDoc();
+      destroyHls();
+      $('playerIframe').src = '';
+      $('playerIframe').className = '';
+      $('hlsVideo').className = '';
+      $('playerContainer').className = 'player-container';
+      $('playerBar').className = 'player-bar';
+    }
+
+    function closeModal() {
+      resetPlayer();
+      $('detailModal').className = 'modal-overlay';
+      document.body.style.overflow = '';
+      if (state.mode === 'history') renderLocalList('history');
+      if (state.lastFocusedBeforeModal && document.body.contains(state.lastFocusedBeforeModal)) {
+        state.lastFocusedBeforeModal.focus();
+      }
+    }
+
+    $('hlsVideo').addEventListener('timeupdate', function () {
+      var video = $('hlsVideo');
+      var now = Date.now();
+      if (now - state.lastSaveTime < 5000) return;
+      if (!state.activeMovie || !state.activeEpisode || !video.duration) return;
+      state.lastSaveTime = now;
+      upsertHistory(state.activeMovie, state.activeEpisode, video.currentTime, video.duration);
+    });
+
+    $('hlsVideo').addEventListener('ended', function () {
+      if (state.activeMovie && state.activeEpisode) {
+        upsertHistory(state.activeMovie, state.activeEpisode, 0, $('hlsVideo').duration || 0);
+      }
+      startNextCountdown();
+    });
+
+    // ===== D-Pad Spatial Navigation =====
+    function getFocusableElements() {
+      if ($('nextEpOverlay').className.indexOf('active') !== -1) {
+        return [$('playNextNowBtn'), $('cancelNextBtn')];
+      }
+      var modalOpen = $('detailModal').className.indexOf('open') !== -1;
+      var root = modalOpen ? $('detailModal') : document.body;
+      var nodes = root.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex="0"]');
+      var list = [];
+      for (var i = 0; i < nodes.length; i++) {
+        var el = nodes[i];
+        if (!modalOpen && $('detailModal').contains(el)) continue;
+        var rect = el.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) list.push(el);
+      }
+      return list;
+    }
+
+    function moveFocusSpatial(direction) {
+      var focusables = getFocusableElements();
+      if (!focusables.length) return;
+
+      var current = document.activeElement;
+      var idx = focusables.indexOf(current);
+      if (idx === -1) {
+        focusables[0].focus();
+        return;
+      }
+
+      var curRect = current.getBoundingClientRect();
+      var curCx = curRect.left + curRect.width / 2;
+      var curCy = curRect.top + curRect.height / 2;
+
+      var bestEl = null;
+      var bestScore = Infinity;
+
+      for (var i = 0; i < focusables.length; i++) {
+        var el = focusables[i];
+        if (el === current) continue;
+        var r = el.getBoundingClientRect();
+        var cx = r.left + r.width / 2;
+        var cy = r.top + r.height / 2;
+        var dx = cx - curCx;
+        var dy = cy - curCy;
+
+        var primary = 0;
+        var secondary = 0;
+
+        if (direction === 'ArrowRight') {
+          if (dx <= 5) continue;
+          primary = dx; secondary = Math.abs(dy);
+        } else if (direction === 'ArrowLeft') {
+          if (dx >= -5) continue;
+          primary = -dx; secondary = Math.abs(dy);
+        } else if (direction === 'ArrowDown') {
+          if (dy <= 5) continue;
+          primary = dy; secondary = Math.abs(dx);
+        } else if (direction === 'ArrowUp') {
+          if (dy >= -5) continue;
+          primary = -dy; secondary = Math.abs(dx);
+        }
+
+        var score = primary + secondary * 2.4;
+        if (score < bestScore) {
+          bestScore = score;
+          bestEl = el;
+        }
+      }
+
+      if (bestEl) {
+        bestEl.focus();
+        try { bestEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { bestEl.scrollIntoView(); }
+      }
+    }
+
+    document.addEventListener('keydown', function (e) {
+      var key = e.key;
+      var kc = e.keyCode;
+      if (!key) {
+        if (kc === 37) key = 'ArrowLeft';
+        else if (kc === 38) key = 'ArrowUp';
+        else if (kc === 39) key = 'ArrowRight';
+        else if (kc === 40) key = 'ArrowDown';
+        else if (kc === 13) key = 'Enter';
+        else if (kc === 27) key = 'Escape';
+        else if (kc === 8) key = 'Backspace';
+      }
+
+      var active = document.activeElement;
+      var isTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+      var isSelect = active && active.tagName === 'SELECT';
+      var modalOpen = $('detailModal').className.indexOf('open') !== -1;
+      var nextOverlayOpen = $('nextEpOverlay').className.indexOf('active') !== -1;
+      var video = $('hlsVideo');
+      var videoActive = modalOpen && video.className.indexOf('show') !== -1;
+      var inFs = isFullscreen();
+
+      if (key === 'Escape' || (key === 'Backspace' && !isTyping)) {
+        if (nextOverlayOpen) { e.preventDefault(); cancelNextCountdown(); return; }
+        if (inFs) { e.preventDefault(); exitFullscreenDoc(); return; }
+        if (modalOpen) { e.preventDefault(); closeModal(); return; }
+      }
+
+      if (videoActive && !nextOverlayOpen && (inFs || active === video)) {
+        if (key === 'ArrowLeft') {
+          e.preventDefault();
+          video.currentTime = Math.max(0, video.currentTime - 10);
+          showOsd('⏪ -10s (' + formatTime(video.currentTime) + ')');
+          return;
+        }
+        if (key === 'ArrowRight') {
+          e.preventDefault();
+          video.currentTime = Math.min(video.duration || video.currentTime + 10, video.currentTime + 10);
+          showOsd('⏩ +10s (' + formatTime(video.currentTime) + ')');
+          return;
+        }
+        if (key === 'Enter' || key === ' ' || key === 'MediaPlayPause') {
+          e.preventDefault();
+          if (video.paused) {
+            var p = video.play();
+            if (p && p.catch) p.catch(function () {});
+            showOsd('▶ Phát');
+          } else {
+            video.pause();
+            showOsd('⏸ Tạm dừng');
+          }
+          return;
+        }
+        if (inFs && (key === 'ArrowUp' || key === 'ArrowDown')) {
+          e.preventDefault();
+          var delta = key === 'ArrowUp' ? 0.1 : -0.1;
+          video.volume = Math.min(1, Math.max(0, Math.round((video.volume + delta) * 100) / 100));
+          showOsd('🔊 Âm lượng ' + Math.round(video.volume * 100) + '%');
+          return;
+        }
+      }
+
+      if ((key === 'f' || key === 'F') && modalOpen && !isTyping) {
+        e.preventDefault();
+        if (inFs) exitFullscreenDoc();
+        else requestFullscreenEl($('playerContainer'));
+        return;
+      }
+
+      if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+        if (isTyping && (key === 'ArrowLeft' || key === 'ArrowRight')) return;
+        if (isSelect && (key === 'ArrowUp' || key === 'ArrowDown')) return;
+        e.preventDefault();
+        moveFocusSpatial(key);
+      }
+    });
+
+    // ===== UI Events =====
+    $('autoFsToggle').addEventListener('click', function () {
+      state.autoFullscreen = !state.autoFullscreen;
+      try { localStorage.setItem(LS_AUTOFS_KEY, state.autoFullscreen ? '1' : '0'); } catch (e) {}
+      updateToggleButtons();
+    });
+
+    $('autoNextToggle').addEventListener('click', function () {
+      state.autoNext = !state.autoNext;
+      try { localStorage.setItem(LS_AUTONEXT_KEY, state.autoNext ? '1' : '0'); } catch (e) {}
+      updateToggleButtons();
+    });
+
+    $('playNextNowBtn').addEventListener('click', playNextEpisode);
+    $('cancelNextBtn').addEventListener('click', function () {
+      cancelNextCountdown();
+      $('hlsVideo').focus();
+    });
+    $('nextEpBarBtn').addEventListener('click', playNextEpisode);
+
+    $('openVlcBtn').addEventListener('click', function () { openInExternalApp('vlc'); });
+    $('openMxBtn').addEventListener('click', function () { openInExternalApp('mx'); });
+    $('openExternalBtn').addEventListener('click', function () { openInExternalApp('any'); });
+
+    $('fullscreenBtn').addEventListener('click', function () {
+      if (isFullscreen()) exitFullscreenDoc();
+      else requestFullscreenEl($('playerContainer'));
+    });
+
+    function setActiveTab(type) {
+      var tabs = document.querySelectorAll('.tab-btn');
+      for (var i = 0; i < tabs.length; i++) {
+        tabs[i].className = 'tab-btn' + (tabs[i].getAttribute('data-type') === type ? ' active' : '');
+      }
+    }
+
+    $('navTabs').addEventListener('click', function (e) {
+      var el = e.target;
+      while (el && el !== $('navTabs') && el.className.indexOf('tab-btn') === -1) el = el.parentNode;
+      if (!el || el === $('navTabs')) return;
+
+      var type = el.getAttribute('data-type');
+      setActiveTab(type);
+      $('searchInput').value = '';
+      state.page = 1;
+      if (type === 'favorites' || type === 'history') {
+        state.mode = type;
+      } else {
+        state.mode = 'category';
+        state.category = type;
+      }
+      loadMovies(false);
+    });
+
+    function onFilterChange() {
+      state.filterCategory = $('filterCategory').value;
+      state.filterCountry = $('filterCountry').value;
+      state.filterYear = $('filterYear').value;
+      state.page = 1;
+      if (state.mode === 'favorites' || state.mode === 'history') {
+        state.mode = 'category';
+        state.category = 'moi-cap-nhat';
+        setActiveTab('moi-cap-nhat');
+      }
+      loadMovies(false);
+    }
+
+    $('filterCategory').addEventListener('change', onFilterChange);
+    $('filterCountry').addEventListener('change', onFilterChange);
+    $('filterYear').addEventListener('change', onFilterChange);
+
+    $('resetFilterBtn').addEventListener('click', function () {
+      $('filterCategory').value = '';
+      $('filterCountry').value = '';
+      $('filterYear').value = '';
+      state.filterCategory = '';
+      state.filterCountry = '';
+      state.filterYear = '';
+      state.page = 1;
+      loadMovies(false);
+    });
+
+    $('searchForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var kw = $('searchInput').value.replace(/^\s+|\s+$/g, '');
+      if (!kw) return;
+      state.mode = 'search';
+      state.keyword = kw;
+      state.page = 1;
+      setActiveTab('');
+      loadMovies(true);
+    });
+
+    $('clearSearchBtn').addEventListener('click', function () {
+      $('searchInput').value = '';
+      state.mode = 'category';
+      state.category = 'moi-cap-nhat';
+      state.page = 1;
+      setActiveTab('moi-cap-nhat');
+      loadMovies(false);
+    });
+
+    $('clearHistoryBtn').addEventListener('click', function () {
+      if (confirm('Xóa toàn bộ lịch sử xem phim?')) {
+        saveHistory([]);
+        renderLocalList('history');
+      }
+    });
+
+    $('logoHome').addEventListener('click', function () {
+      $('resetFilterBtn').click();
+      $('clearSearchBtn').click();
+    });
+    $('logoHome').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.keyCode === 13 || e.key === ' ') {
+        e.preventDefault();
+        $('logoHome').click();
+      }
+    });
+
+    $('prevPage').addEventListener('click', function () {
+      if (state.page > 1) {
+        state.page--;
+        loadMovies(true);
+        window.scrollTo(0, 0);
+      }
+    });
+
+    $('nextPage').addEventListener('click', function () {
+      if (state.page < state.totalPages) {
+        state.page++;
+        loadMovies(true);
+        window.scrollTo(0, 0);
+      }
+    });
+
+    $('switchPlayerBtn').addEventListener('click', function () {
+      state.playerMode = state.playerMode === 'hls' ? 'embed' : 'hls';
+      startPlayback();
+    });
+
+    $('copyM3u8Btn').addEventListener('click', function () {
+      var m3u8 = state.activeEpisode ? state.activeEpisode.m3u8 : '';
+      if (!m3u8) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(m3u8).then(function () {
+          var btn = $('copyM3u8Btn');
+          btn.textContent = 'Đã copy!';
+          setTimeout(function () { btn.textContent = 'Copy M3U8'; }, 1500);
+        }, function () {
+          prompt('Copy link M3U8:', m3u8);
+        });
+      } else {
+        prompt('Copy link M3U8:', m3u8);
+      }
+    });
+
+    $('closeModal').addEventListener('click', closeModal);
+    $('detailModal').addEventListener('click', function (e) {
+      if (e.target === $('detailModal')) closeModal();
+    });
+
+    // ===== Boot =====
+    updateBadges();
+    updateToggleButtons();
+    initFilters();
+    loadMovies(true);
+  </script>
+</body>
+</html>
