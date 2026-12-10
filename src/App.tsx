@@ -207,12 +207,15 @@ export default function App() {
     opener();
   }, []);
 
+  const [isCinemaTheater, setIsCinemaTheater] = useState(false);
+
   const historyRef = useRef(history);
   useEffect(() => {
     historyRef.current = history;
   }, [history]);
 
   const handleCloseDetail = useCallback(() => {
+    setIsCinemaTheater(false);
     setHistory(historyRef.current);
     setActiveMovieSlug(null);
     restoreFocus();
@@ -427,7 +430,8 @@ export default function App() {
   const activeBufferProfile = BUFFER_PROFILES[settings.bufferProfile];
 
   return (
-    <div className={`min-h-screen bg-[#08090C] text-[#F4F5F7] ${settings.showRemoteHints ? 'pb-16' : 'pb-10'}`}>
+    <div className={`min-h-screen bg-[#08090C] text-[#F4F5F7] ${isCinemaTheater ? '' : settings.showRemoteHints ? 'pb-16' : 'pb-10'}`}>
+      <div className={isCinemaTheater ? 'hidden' : ''}>
       {/* Top Bar: Clean 3-zone contract (Wordmark — 5 single-line nav links — 1 primary Search CTA) */}
       <header className="sticky top-0 z-30 border-b border-[#1E222E] bg-[#08090C]">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 py-3.5 sm:px-8">
@@ -830,6 +834,7 @@ export default function App() {
           </div>
         </footer>
       )}
+      </div>
 
       {/* Modals */}
       {activePicker === 'category' && (
@@ -919,6 +924,7 @@ export default function App() {
           historyEntry={historyMap.get(activeMovieSlug) || null}
           onToggleFavorite={handleToggleFavorite}
           onUpdateHistory={handleUpdateHistory}
+          onTheaterModeChange={setIsCinemaTheater}
           onToast={showToast}
           onClose={handleCloseDetail}
         />

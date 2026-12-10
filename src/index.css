@@ -38,11 +38,6 @@
     transition: transform 140ms ease-out, border-color 140ms ease;
   }
 
-  .tv-video-surface {
-    transform: translateZ(0);
-    backface-visibility: hidden;
-  }
-
   .tv-card:focus,
   .tv-card:focus-visible {
     transform: scale(1.045);

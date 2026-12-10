@@ -15,7 +15,7 @@ import {
   MovieDetail,
   TVSettings,
 } from '../types/movie';
-import { CinemaPlayer, exitFullscreen } from './CinemaPlayer';
+import { CinemaPlayer, enterDocumentFullscreen, exitFullscreen } from './CinemaPlayer';
 import { PosterImage } from './PosterImage';
 
 interface MovieDetailModalProps {
@@ -32,6 +32,7 @@ interface MovieDetailModalProps {
     duration: number,
     silent?: boolean
   ) => void;
+  onTheaterModeChange?: (active: boolean) => void;
   onToast: (text: string, tone?: 'neutral' | 'success' | 'warning') => void;
   onClose: () => void;
 }
@@ -45,6 +46,7 @@ export function MovieDetailModal({
   historyEntry,
   onToggleFavorite,
   onUpdateHistory,
+  onTheaterModeChange,
   onToast,
   onClose,
 }: MovieDetailModalProps) {
@@ -59,7 +61,16 @@ export function MovieDetailModal({
   const [selectedServerIdx, setSelectedServerIdx] = useState(0);
   const [epGroupIdx, setEpGroupIdx] = useState(0);
   const [activeEpisode, setActiveEpisode] = useState<ActiveEpisode | null>(null);
+  const [isTheaterMode, setIsTheaterMode] = useState(false);
   const [resumeSeconds, setResumeSeconds] = useState(0);
+
+  useEffect(() => {
+    const active = Boolean(activeEpisode && isTheaterMode);
+    onTheaterModeChange?.(active);
+    return () => {
+      onTheaterModeChange?.(false);
+    };
+  }, [activeEpisode, isTheaterMode, onTheaterModeChange]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,6 +79,7 @@ export function MovieDetailModal({
     setMovie(null);
     setServers([]);
     setActiveEpisode(null);
+    setIsTheaterMode(false);
     setSelectedServerIdx(0);
     setEpGroupIdx(0);
 
@@ -164,9 +176,15 @@ export function MovieDetailModal({
           ? historyEntry.currentTime
           : 0;
 
+      // Trigger browser fullscreen synchronously inside the user click gesture (critical for Android projectors)
+      if (settings.autoFullscreen) {
+        enterDocumentFullscreen();
+      }
+
       setSelectedServerIdx(serverIdx);
       setEpGroupIdx(Math.floor(epIdx / EPISODES_PER_GROUP));
       setResumeSeconds(resume);
+      setIsTheaterMode(true);
       setActiveEpisode({
         name: epName,
         slug: epSlug,
@@ -187,7 +205,7 @@ export function MovieDetailModal({
 
       modalScrollRef.current?.scrollTo(0, 0);
     },
-    [historyEntry, movie, onUpdateHistory, resolvedPoster, servers]
+    [historyEntry, movie, onUpdateHistory, resolvedPoster, servers, settings.autoFullscreen]
   );
 
   const handleWatchPrimary = useCallback(() => {
@@ -271,6 +289,46 @@ export function MovieDetailModal({
 
   const hasAnyEpisode = servers.some((s) => (s.server_data?.length || 0) > 0);
 
+  // Bare-metal full-viewport Theater Mode: zero modal borders/shadows/scroll containers/background DOM
+  // so Android projector GPUs can promote <video> straight to Hardware Direct Scanout.
+  if (activeEpisode && movie && isTheaterMode) {
+    return (
+      <div data-tv-modal="true" className="fixed inset-0 z-50 bg-black">
+        <CinemaPlayer
+          movie={movie}
+          episode={activeEpisode}
+          prevEpisode={prevEpisode}
+          nextEpisode={nextEpisode}
+          resumeTime={resumeSeconds}
+          settings={settings}
+          theaterMode
+          onExitTheater={() => {
+            exitFullscreen();
+            setIsTheaterMode(false);
+          }}
+          onProgress={(time, dur) =>
+            onUpdateHistory(
+              movie,
+              resolvedPoster,
+              {
+                name: activeEpisode.name,
+                slug: activeEpisode.slug,
+                server: activeEpisode.server,
+              },
+              time,
+              dur,
+              true
+            )
+          }
+          onSelectEpisode={(targetEp) =>
+            startEpisode(targetEp.serverIndex, targetEp.episodeIndex)
+          }
+          onToast={onToast}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       data-tv-modal="true"
@@ -309,6 +367,13 @@ export function MovieDetailModal({
             nextEpisode={nextEpisode}
             resumeTime={resumeSeconds}
             settings={settings}
+            theaterMode={false}
+            onEnterTheater={() => {
+              if (settings.autoFullscreen) {
+                enterDocumentFullscreen();
+              }
+              setIsTheaterMode(true);
+            }}
             onProgress={(time, dur) =>
               onUpdateHistory(
                 movie,

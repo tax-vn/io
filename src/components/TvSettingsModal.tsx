@@ -1,8 +1,8 @@
-import { Database, HardDrive, Keyboard, RefreshCw, Trash2, X } from 'lucide-react';
+import { Database, HardDrive, Keyboard, Monitor, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { apiCache } from '../services/cache';
 import { BUFFER_PROFILES } from '../services/storage';
-import { BufferProfileId, CacheStats, TVSettings } from '../types/movie';
+import { BufferProfileId, CacheStats, MaxResolutionId, TVSettings } from '../types/movie';
 
 interface TvSettingsModalProps {
   settings: TVSettings;
@@ -12,6 +12,33 @@ interface TvSettingsModalProps {
 }
 
 const PROFILE_ORDER: BufferProfileId[] = ['projector-lite', 'tv-balanced', 'cinema-deep'];
+
+const RESOLUTION_OPTIONS: Array<{
+  id: MaxResolutionId;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: 'max',
+    label: 'Cao nhất (4K / Gốc)',
+    desc: 'Không giới hạn, phát tối đa theo nguồn (Full HD / 4K).',
+  },
+  {
+    id: 'auto',
+    label: 'Tự động (ABR)',
+    desc: 'Tự nâng lên 1080p/4K khi mạng mạnh, hạ nhẹ khi lag.',
+  },
+  {
+    id: '1080p',
+    label: 'Tối đa 1080p',
+    desc: 'Giữ hình ảnh Full HD sắc nét, tránh tràn tải bitrate 4K.',
+  },
+  {
+    id: '720p',
+    label: 'Tối đa 720p',
+    desc: 'Chỉ dùng nếu máy chiếu chip yếu bị giật ở Full HD.',
+  },
+];
 
 export function TvSettingsModal({
   settings,
@@ -155,6 +182,45 @@ export function TvSettingsModal({
                         Đệm trước {prof.maxBufferLength}s · Xả đệm cũ {prof.backBufferLength}s ·{' '}
                         {Math.round(prof.maxBufferSize / 1_000_000)}MB
                       </div>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Section 1B: Maximum Video Resolution (4K / 1080p / 720p / Auto) */}
+          <section className="border-t border-[#232735] pt-6">
+            <div className="mb-3 flex items-center">
+              <Monitor className="mr-2 h-4 w-4 text-[#FACC15]" />
+              <h3 className="font-[var(--font-display)] text-base font-semibold text-[#F4F5F7]">
+                Độ phân giải video (Hỗ trợ máy chiếu Full HD & 4K)
+              </h3>
+            </div>
+            <div className="-mx-1.5 flex flex-wrap">
+              {RESOLUTION_OPTIONS.map((opt) => {
+                const active = settings.maxResolution === opt.id;
+                return (
+                  <div key={opt.id} className="mb-2.5 w-1/2 px-1.5 md:w-1/4">
+                    <button
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => onUpdateSettings({ maxResolution: opt.id })}
+                      className={`flex h-full w-full flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
+                        active
+                          ? 'border-[#E50914] bg-[#1D1418]'
+                          : 'border-[#262B3A] bg-[#171A23] hover:bg-[#1E222E]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-[var(--font-display)] text-sm font-bold text-white">
+                          {opt.label}
+                        </span>
+                        {active && (
+                          <span className="ml-1 text-[11px] font-semibold text-[#FACC15]">✓</span>
+                        )}
+                      </div>
+                      <p className="mt-1.5 text-xs leading-relaxed text-zinc-400">{opt.desc}</p>
                     </button>
                   </div>
                 );

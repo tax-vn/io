@@ -29,10 +29,12 @@ interface CinemaPlayerProps {
   nextEpisode: ActiveEpisode | null;
   resumeTime: number;
   settings: TVSettings;
+  theaterMode?: boolean;
+  onExitTheater?: () => void;
+  onEnterTheater?: () => void;
   onProgress: (currentTime: number, duration: number) => void;
   onSelectEpisode: (ep: ActiveEpisode) => void;
   onToast: (text: string, tone?: 'neutral' | 'success' | 'warning') => void;
-  onExitPlayer?: () => void;
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5];
@@ -65,6 +67,63 @@ function getPreferredInitialMode(hasM3u8: boolean): 'hls' | 'native' | 'embed' {
   return 'hls';
 }
 
+function formatVideoResolution(width: number, height: number): string {
+  if (height >= 2000 || width >= 3600) return '4K 2160p';
+  if (height >= 1400 || width >= 2500) return '2K 1440p';
+  if (height >= 1000 || width >= 1800) return 'Full HD 1080p';
+  if (height >= 680 || width >= 1200) return 'HD 720p';
+  if (height > 0) return `${height}p`;
+  return '';
+}
+
+function applyResolutionPreference(
+  hls: Hls,
+  parsedLevels: Level[],
+  pref: TVSettings['maxResolution']
+): number {
+  if (!parsedLevels.length) {
+    hls.autoLevelCapping = -1;
+    return -1;
+  }
+  if (parsedLevels.length === 1) {
+    hls.autoLevelCapping = -1;
+    return -1;
+  }
+  if (pref === 'max') {
+    hls.autoLevelCapping = -1;
+    let bestIdx = parsedLevels.length - 1;
+    let bestScore = -1;
+    for (let i = 0; i < parsedLevels.length; i++) {
+      const score = (parsedLevels[i]?.height || 0) * 10_000_000 + (parsedLevels[i]?.bitrate || 0);
+      if (score >= bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    hls.currentLevel = bestIdx;
+    return bestIdx;
+  }
+  if (pref === '1080p' || pref === '720p') {
+    const maxH = pref === '1080p' ? 1080 : 720;
+    let capIdx = -1;
+    let capHeight = -1;
+    for (let i = 0; i < parsedLevels.length; i++) {
+      const h = parsedLevels[i]?.height || 0;
+      if (h > 0 && h <= maxH && h >= capHeight) {
+        capHeight = h;
+        capIdx = i;
+      }
+    }
+    hls.autoLevelCapping = capIdx;
+    hls.currentLevel = -1;
+    return -1;
+  }
+  // 'auto'
+  hls.autoLevelCapping = -1;
+  hls.currentLevel = -1;
+  return -1;
+}
+
 function isFullscreenActive(): boolean {
   const doc = document as Document & {
     webkitFullscreenElement?: Element;
@@ -93,6 +152,11 @@ function enterFullscreen(el: HTMLElement | null): void {
   }
 }
 
+export function enterDocumentFullscreen(): void {
+  if (typeof document === 'undefined') return;
+  enterFullscreen(document.documentElement);
+}
+
 export function exitFullscreen(): void {
   if (!isFullscreenActive()) return;
   const doc = document as Document & {
@@ -119,6 +183,9 @@ export function CinemaPlayer({
   nextEpisode,
   resumeTime,
   settings,
+  theaterMode = false,
+  onExitTheater,
+  onEnterTheater,
   onProgress,
   onSelectEpisode,
   onToast,
@@ -141,6 +208,7 @@ export function CinemaPlayer({
   const workerDisabledRef = useRef(false);
   const hudVisibleRef = useRef(true);
   const lastHudSyncRef = useRef(0);
+  const lastPointerRef = useRef<{ x: number; y: number }>({ x: -1, y: -1 });
   const currentTimeRef = useRef(0);
   const durationRef = useRef(0);
   const bufferedEndRef = useRef(0);
@@ -169,6 +237,7 @@ export function CinemaPlayer({
   const [osdText, setOsdText] = useState<string | null>(null);
   const [levels, setLevels] = useState<Level[]>([]);
   const [currentLevel, setCurrentLevel] = useState<number>(-1); // -1 = Auto
+  const [decodedRes, setDecodedRes] = useState('');
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const [copiedM3u8, setCopiedM3u8] = useState(false);
 
@@ -178,6 +247,14 @@ export function CinemaPlayer({
   useEffect(() => {
     hudVisibleRef.current = hudVisible;
   }, [hudVisible]);
+
+  // Dynamically apply maxResolution changes without restarting playback
+  useEffect(() => {
+    const hls = hlsRef.current;
+    if (!hls || levels.length <= 1) return;
+    const applied = applyResolutionPreference(hls, levels, settings.maxResolution);
+    setCurrentLevel(applied);
+  }, [levels, settings.maxResolution]);
 
   const syncHudFromVideo = useCallback(() => {
     const v = videoRef.current;
@@ -193,6 +270,10 @@ export function CinemaPlayer({
           break;
         }
       }
+    }
+    const resLabel = formatVideoResolution(v.videoWidth || 0, v.videoHeight || 0);
+    if (resLabel) {
+      setDecodedRes(resLabel);
     }
     lastHudSyncRef.current = Date.now();
     setCurrentTime(currentTimeRef.current);
@@ -246,6 +327,7 @@ export function CinemaPlayer({
     setFrameLagDetected(false);
     setLevels([]);
     setCurrentLevel(-1);
+    setDecodedRes('');
     currentTimeRef.current = 0;
     durationRef.current = 0;
     bufferedEndRef.current = 0;
@@ -476,10 +558,16 @@ export function CinemaPlayer({
           testBandwidth: false,
           startFragPrefetch: false,
           capLevelToPlayerSize: false,
-          // Automatically step down bitrate if projector GPU drops >15% of frames
-          capLevelOnFPSDrop: true,
+          // Only auto-drop resolution on FPS drops in 'auto' mode; in 'max' mode preserve 4K/original sharpness
+          capLevelOnFPSDrop: settings.maxResolution === 'auto',
           fpsDroppedMonitoringPeriod: 3000,
           fpsDroppedMonitoringThreshold: 0.15,
+          // Smooth over KKPhim MPEG-TS segment PTS gaps so frames do not stutter every 3-5s
+          stretchShortVideoTrack: true,
+          maxBufferHole: 0.8,
+          maxAudioFramesDrift: 2,
+          appendErrorMaxRetry: 3,
+          abrMaxWithRealBitrate: true,
           maxBufferLength: profile.maxBufferLength,
           maxMaxBufferLength: profile.maxMaxBufferLength,
           backBufferLength: profile.backBufferLength,
@@ -492,7 +580,7 @@ export function CinemaPlayer({
           nudgeMaxRetry: 5,
           maxStarvationDelay: 2,
           maxLoadingDelay: 2,
-          abrEwmaDefaultEstimate: 600_000,
+          abrEwmaDefaultEstimate: settings.maxResolution === 'max' ? 5_000_000 : 1_200_000,
         });
 
       let hls: Hls;
@@ -513,8 +601,11 @@ export function CinemaPlayer({
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_ev, data) => {
         if (disposed) return;
-        setLevels(data.levels || []);
-        setCurrentLevel(-1);
+        const parsedLevels = data.levels || [];
+        setLevels(parsedLevels);
+        const appliedLevel = applyResolutionPreference(hls, parsedLevels, settings.maxResolution);
+        setCurrentLevel(appliedLevel);
+
         setLoadingStage('Đang nạp khung hình đầu tiên...');
         attemptStartPlayback();
       });
@@ -691,6 +782,8 @@ export function CinemaPlayer({
   const cycleQuality = useCallback(() => {
     const hls = hlsRef.current;
     if (!hls || levels.length <= 1) return;
+    // Allow full manual selection even if projector-lite capped auto ABR at 720p
+    hls.autoLevelCapping = -1;
     // Cycle: Auto (-1) -> highest -> ... -> lowest -> Auto (-1)
     const nextIdx = currentLevel === -1 ? levels.length - 1 : currentLevel - 1;
     hls.currentLevel = nextIdx;
@@ -832,8 +925,10 @@ export function CinemaPlayer({
         }
       }
 
-      // Channel Up/Down switches episodes while playing in fullscreen
-      if (isFullscreenActive()) {
+      const isImmersive = isFullscreenActive() || theaterMode;
+
+      // Channel Up/Down switches episodes while playing in fullscreen or theater mode
+      if (isImmersive) {
         if (key === 'ChannelUp' && nextEpisode) {
           e.preventDefault();
           onSelectEpisode(nextEpisode);
@@ -854,25 +949,28 @@ export function CinemaPlayer({
         return;
       }
 
-      // Fullscreen Back exits fullscreen first before closing modal
-      if (isFullscreenActive() && (key === 'Back' || key === 'Escape' || key === 'Backspace')) {
+      // Fullscreen / Theater Back exits cleanly back to Movie Details & Episodes first
+      if (isImmersive && (key === 'Back' || key === 'Escape' || key === 'Backspace')) {
         e.preventDefault();
         e.stopPropagation();
         if (inControls && hudVisibleRef.current) {
           hudVisibleRef.current = false;
           setHudVisible(false);
           videoRef.current?.focus();
+        } else if (theaterMode && onExitTheater) {
+          exitFullscreen();
+          onExitTheater();
         } else {
           exitFullscreen();
         }
         return;
       }
 
-      // Number keys 0-9 jump to 0%-90% when video surface is focused or fullscreen
+      // Number keys 0-9 jump to 0%-90% when video surface is focused or immersive
       const liveDuration = videoRef.current?.duration || durationRef.current;
       if (
         isVideoMode &&
-        (videoFocused || isFullscreenActive()) &&
+        (videoFocused || isImmersive) &&
         /^[0-9]$/.test(key) &&
         liveDuration > 0 &&
         !Number.isNaN(liveDuration)
@@ -901,20 +999,20 @@ export function CinemaPlayer({
         if (key === 'ArrowUp') {
           e.preventDefault();
           videoRef.current?.focus();
-          if (isFullscreenActive()) {
+          if (isImmersive) {
             hudVisibleRef.current = false;
             setHudVisible(false);
           }
           return;
         }
-        if (key === 'ArrowDown' && isFullscreenActive()) {
+        if (key === 'ArrowDown' && isImmersive) {
           e.preventDefault();
           return;
         }
       }
 
-      // When video surface itself has focus (or fullscreen without control bar focus)
-      if (isVideoMode && (videoFocused || (isFullscreenActive() && !inControls))) {
+      // When video surface itself has focus (or immersive without control bar focus)
+      if (isVideoMode && (videoFocused || (isImmersive && !inControls))) {
         if (key === 'ArrowLeft') {
           e.preventDefault();
           seekBy(-10, true);
@@ -938,7 +1036,7 @@ export function CinemaPlayer({
           }, 45);
           return;
         }
-        if (key === 'ArrowUp' && isFullscreenActive()) {
+        if (key === 'ArrowUp' && isImmersive) {
           e.preventDefault();
           adjustVolume(0.1);
           return;
@@ -955,8 +1053,8 @@ export function CinemaPlayer({
         }
       }
 
-      // Prevent background modal drift when fullscreen
-      if (isFullscreenActive() && inPlayer && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) {
+      // Prevent background modal drift when fullscreen or theater mode
+      if (isImmersive && inPlayer && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) {
         e.preventDefault();
       }
     };
@@ -968,11 +1066,13 @@ export function CinemaPlayer({
     isVideoMode,
     nextCountdown,
     nextEpisode,
+    onExitTheater,
     onSelectEpisode,
     prevEpisode,
     revealHud,
     seekBy,
     showOsd,
+    theaterMode,
     toggleMute,
     togglePlayPause,
   ]);
@@ -998,12 +1098,29 @@ export function CinemaPlayer({
     revealHud(true);
   };
 
+  const handlePointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const prev = lastPointerRef.current;
+    if (prev.x < 0) {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    const dist = Math.abs(e.clientX - prev.x) + Math.abs(e.clientY - prev.y);
+    if (dist >= 14) {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+      revealHud(true);
+    }
+  };
+
   return (
-    <div className="w-full bg-black">
+    <div className={theaterMode ? 'h-full w-full bg-black' : 'w-full bg-black'}>
       <div
         ref={containerRef}
-        onMouseMove={() => revealHud(true)}
-        className="relative block h-0 w-full overflow-hidden bg-black pb-[56.25%]"
+        onMouseMove={handlePointerMove}
+        className={
+          theaterMode
+            ? 'relative h-full w-full bg-black'
+            : 'relative block h-0 w-full overflow-hidden bg-black pb-[56.25%]'
+        }
       >
         {isVideoMode ? (
           <>
@@ -1107,7 +1224,11 @@ export function CinemaPlayer({
                   revealHud(false);
                 }
               }}
-              className="tv-video-surface absolute inset-0 h-full w-full cursor-pointer bg-black focus:outline-none"
+              className={
+                theaterMode
+                  ? 'block h-full w-full cursor-pointer bg-black object-contain focus:outline-none'
+                  : 'absolute inset-0 h-full w-full cursor-pointer bg-black focus:outline-none'
+              }
             />
 
             {/* Buffering overlay with instant TV escape actions */}
@@ -1202,6 +1323,14 @@ export function CinemaPlayer({
                         <span className="mr-2">{episode.name}</span>
                         <span aria-hidden="true" className="mr-2">·</span>
                         <span className="mr-2">{episode.server}</span>
+                        {decodedRes && (
+                          <>
+                            <span aria-hidden="true" className="mr-2">·</span>
+                            <span className="mr-2 font-mono font-semibold text-[#FACC15]">
+                              {decodedRes}
+                            </span>
+                          </>
+                        )}
                         <span aria-hidden="true" className="mr-2">·</span>
                         <span className="font-mono tabular-nums text-zinc-200">
                           {playerMode === 'native'
@@ -1343,12 +1472,60 @@ export function CinemaPlayer({
                     {playbackRate}x
                   </button>
 
+                  {theaterMode && episode.m3u8 && (
+                    <>
+                      <button
+                        type="button"
+                        data-tv-focus="true"
+                        onClick={() => switchModeManually(playerMode === 'native' ? 'hls' : 'native')}
+                        className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                      >
+                        <span>{playerMode === 'native' ? 'Đổi HLS' : 'Native TV'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        data-tv-focus="true"
+                        onClick={() => openExternalApp('vlc')}
+                        className="mb-1.5 mr-2 flex h-10 items-center rounded-lg bg-[#C2410C] px-3 text-xs font-semibold text-white hover:bg-[#9A3412] whitespace-nowrap shrink-0"
+                      >
+                        <Tv className="mr-1.5 h-3.5 w-3.5" />
+                        <span>VLC</span>
+                      </button>
+                    </>
+                  )}
+
+                  {theaterMode && onExitTheater ? (
+                    <button
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => {
+                        exitFullscreen();
+                        onExitTheater();
+                      }}
+                      className="mb-1.5 mr-2 flex h-10 items-center rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
+                    >
+                      <span>Chọn tập</span>
+                    </button>
+                  ) : (
+                    onEnterTheater && (
+                      <button
+                        type="button"
+                        data-tv-focus="true"
+                        onClick={onEnterTheater}
+                        className="mb-1.5 mr-2 flex h-10 items-center rounded-lg bg-[#E50914] px-3 text-xs font-semibold text-white hover:bg-[#c80812] whitespace-nowrap shrink-0"
+                      >
+                        <span>Rạp chiếu mượt</span>
+                      </button>
+                    )
+                  )}
+
                   <button
                     type="button"
                     data-tv-focus="true"
                     onClick={() => {
                       if (isFullscreenActive()) exitFullscreen();
-                      else enterFullscreen(containerRef.current);
+                      else enterFullscreen(theaterMode ? document.documentElement : containerRef.current);
                     }}
                     aria-label={isFs ? 'Thoát toàn màn hình' : 'Toàn màn hình'}
                     className="mb-1.5 flex h-10 items-center rounded-lg border border-white/15 bg-white/10 px-3 text-xs font-medium text-white hover:bg-white/20 whitespace-nowrap shrink-0"
@@ -1405,15 +1582,62 @@ export function CinemaPlayer({
                 </div>
               </div>
             )}
+            {/* Compact Theater-mode lag tip (only appears if real dropped frames > 22%) */}
+            {theaterMode && frameLagDetected && episode.m3u8 && (
+              <div className="absolute right-4 top-4 z-40 flex flex-wrap items-center rounded-xl border border-amber-500/60 bg-[#1B1408] px-3.5 py-2 text-xs text-amber-100 shadow-2xl">
+                <span className="mr-2.5">Rớt khung hình?</span>
+                {playerMode !== 'native' && (
+                  <button
+                    type="button"
+                    data-tv-focus="true"
+                    onClick={() => switchModeManually('native')}
+                    className="mr-2 h-8 rounded-lg bg-[#E50914] px-2.5 text-xs font-semibold text-white whitespace-nowrap"
+                  >
+                    Native TV
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => openExternalApp('vlc')}
+                  className="mr-2 h-8 rounded-lg bg-[#C2410C] px-2.5 text-xs font-semibold text-white whitespace-nowrap"
+                >
+                  Mở VLC (60fps)
+                </button>
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => setFrameLagDetected(false)}
+                  className="h-8 rounded-lg border border-amber-600/40 px-2 text-xs text-amber-200 whitespace-nowrap"
+                >
+                  Ẩn
+                </button>
+              </div>
+            )}
           </>
         ) : episode.embed ? (
-          <iframe
-            src={episode.embed}
-            title={`${movie.name} - ${episode.name}`}
-            allowFullScreen
-            allow="autoplay; encrypted-media; fullscreen"
-            className="absolute inset-0 h-full w-full border-0 bg-black"
-          />
+          <>
+            <iframe
+              src={episode.embed}
+              title={`${movie.name} - ${episode.name}`}
+              allowFullScreen
+              allow="autoplay; encrypted-media; fullscreen"
+              className="absolute inset-0 h-full w-full border-0 bg-black"
+            />
+            {theaterMode && onExitTheater && (
+              <button
+                type="button"
+                data-tv-focus="true"
+                onClick={() => {
+                  exitFullscreen();
+                  onExitTheater();
+                }}
+                className="absolute left-4 top-4 z-30 h-9 rounded-lg border border-white/25 bg-black/80 px-3.5 text-xs font-semibold text-white hover:bg-[#E50914]"
+              >
+                ← Chọn tập
+              </button>
+            )}
+          </>
         ) : (
           <div className="absolute inset-0 flex h-full w-full items-center justify-center text-sm text-zinc-400">
             Tập này chưa có nguồn phát khả dụng.
@@ -1421,8 +1645,8 @@ export function CinemaPlayer({
         )}
       </div>
 
-      {/* Frame-drop tip bar (only appears if real dropped frames > 22% on low-power projector) */}
-      {frameLagDetected && episode.m3u8 && (
+      {/* Frame-drop tip bar & External TV Apps bar (shown in inline mode so Theater Mode stays 100% pure video) */}
+      {!theaterMode && frameLagDetected && episode.m3u8 && (
         <div className="flex flex-wrap items-center justify-between border-b border-amber-700/50 bg-[#23190B] px-5 py-2.5 text-xs text-amber-100">
           <span className="mb-1 mr-3">
             Phát hiện máy chiếu bị rớt khung hình trên trình duyệt — hãy chuyển sang{' '}
@@ -1460,115 +1684,117 @@ export function CinemaPlayer({
         </div>
       )}
 
-      {/* External TV Apps & Stream Switching Bar */}
-      <div className="flex flex-wrap items-center justify-between border-b border-[#232735] bg-[#101219] px-5 py-3">
-        <div className="mb-1.5 mr-4 flex min-w-0 items-center text-sm text-zinc-300">
-          <span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wide text-[#FACC15]">
-            {playerMode === 'hls' ? 'HLS M3U8' : playerMode === 'native' ? 'NATIVE TV' : 'EMBED'}
-          </span>
-          <span aria-hidden="true" className="mr-2 text-zinc-600">
-            ·
-          </span>
-          <span className="truncate font-medium text-zinc-100">
-            {movie.name} — {episode.name}
-          </span>
-        </div>
+      {/* External TV Apps & Stream Switching Bar (inline mode only; Theater Mode has quick buttons inside auto-hiding HUD) */}
+      {!theaterMode && (
+        <div className="flex flex-wrap items-center justify-between border-b border-[#232735] bg-[#101219] px-5 py-3">
+          <div className="mb-1.5 mr-4 flex min-w-0 items-center text-sm text-zinc-300">
+            <span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wide text-[#FACC15]">
+              {playerMode === 'hls' ? 'HLS M3U8' : playerMode === 'native' ? 'NATIVE TV' : 'EMBED'}
+            </span>
+            <span aria-hidden="true" className="mr-2 text-zinc-600">
+              ·
+            </span>
+            <span className="truncate font-medium text-zinc-100">
+              {movie.name} — {episode.name}
+            </span>
+          </div>
 
-        <div className="flex flex-wrap items-center">
-          {episode.m3u8 && (
-            <>
+          <div className="flex flex-wrap items-center">
+            {episode.m3u8 && (
+              <>
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => switchModeManually('native')}
+                  className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    playerMode === 'native'
+                      ? 'border-[#FACC15] bg-[#E50914] text-white'
+                      : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
+                  }`}
+                >
+                  Native TV
+                </button>
+
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => switchModeManually('hls')}
+                  className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    playerMode === 'hls'
+                      ? 'border-[#FACC15] bg-[#E50914] text-white'
+                      : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
+                  }`}
+                >
+                  HLS
+                </button>
+              </>
+            )}
+
+            {episode.embed && (
               <button
                 type="button"
                 data-tv-focus="true"
-                onClick={() => switchModeManually('native')}
+                onClick={() => switchModeManually('embed')}
                 className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  playerMode === 'native'
+                  playerMode === 'embed'
                     ? 'border-[#FACC15] bg-[#E50914] text-white'
                     : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
                 }`}
               >
-                Native TV
+                Embed
               </button>
+            )}
 
-              <button
-                type="button"
-                data-tv-focus="true"
-                onClick={() => switchModeManually('hls')}
-                className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                  playerMode === 'hls'
-                    ? 'border-[#FACC15] bg-[#E50914] text-white'
-                    : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
-                }`}
-              >
-                HLS
-              </button>
-            </>
-          )}
+            {episode.m3u8 && (
+              <>
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => openExternalApp('vlc')}
+                  className="mb-1.5 mr-2 flex h-9 items-center rounded-lg bg-[#C2410C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#9A3412] whitespace-nowrap shrink-0"
+                >
+                  <Tv className="mr-1.5 h-3.5 w-3.5" />
+                  <span>Mở VLC</span>
+                </button>
 
-          {episode.embed && (
-            <button
-              type="button"
-              data-tv-focus="true"
-              onClick={() => switchModeManually('embed')}
-              className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                playerMode === 'embed'
-                  ? 'border-[#FACC15] bg-[#E50914] text-white'
-                  : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
-              }`}
-            >
-              Embed
-            </button>
-          )}
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => openExternalApp('mx')}
+                  className="mb-1.5 mr-2 flex h-9 items-center rounded-lg bg-[#0369A1] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] whitespace-nowrap shrink-0"
+                >
+                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                  <span>MX Player</span>
+                </button>
 
-          {episode.m3u8 && (
-            <>
-              <button
-                type="button"
-                data-tv-focus="true"
-                onClick={() => openExternalApp('vlc')}
-                className="mb-1.5 mr-2 flex h-9 items-center rounded-lg bg-[#C2410C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#9A3412] whitespace-nowrap shrink-0"
-              >
-                <Tv className="mr-1.5 h-3.5 w-3.5" />
-                <span>Mở VLC</span>
-              </button>
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={() => openExternalApp('any')}
+                  className="mb-1.5 mr-2 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
+                >
+                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                  <span>App khác</span>
+                </button>
 
-              <button
-                type="button"
-                data-tv-focus="true"
-                onClick={() => openExternalApp('mx')}
-                className="mb-1.5 mr-2 flex h-9 items-center rounded-lg bg-[#0369A1] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#075985] whitespace-nowrap shrink-0"
-              >
-                <Play className="mr-1.5 h-3.5 w-3.5" />
-                <span>MX Player</span>
-              </button>
-
-              <button
-                type="button"
-                data-tv-focus="true"
-                onClick={() => openExternalApp('any')}
-                className="mb-1.5 mr-2 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                <span>App khác</span>
-              </button>
-
-              <button
-                type="button"
-                data-tv-focus="true"
-                onClick={copyM3u8}
-                className="mb-1.5 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
-              >
-                {copiedM3u8 ? (
-                  <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
-                ) : (
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
-                )}
-                <span>{copiedM3u8 ? 'Đã chép' : 'Copy M3U8'}</span>
-              </button>
-            </>
-          )}
+                <button
+                  type="button"
+                  data-tv-focus="true"
+                  onClick={copyM3u8}
+                  className="mb-1.5 flex h-9 items-center rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-200 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
+                >
+                  {copiedM3u8 ? (
+                    <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedM3u8 ? 'Đã chép' : 'Copy M3U8'}</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

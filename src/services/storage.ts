@@ -65,6 +65,7 @@ export const BUFFER_PROFILES: Record<BufferProfileId, BufferProfileConfig> = {
 
 export const DEFAULT_TV_SETTINGS: TVSettings = {
   bufferProfile: 'projector-lite',
+  maxResolution: 'max',
   prefetchEnabled: true,
   webpOptimization: false,
   autoFullscreen: true,
@@ -93,9 +94,17 @@ function safeWriteJson(key: string, value: unknown): void {
 export function loadTVSettings(): TVSettings {
   const saved = safeReadJson<Partial<TVSettings> | null>(LS_SETTINGS_KEY, null);
   if (saved) {
+    const validRes =
+      saved.maxResolution === 'max' ||
+      saved.maxResolution === 'auto' ||
+      saved.maxResolution === '1080p' ||
+      saved.maxResolution === '720p'
+        ? saved.maxResolution
+        : DEFAULT_TV_SETTINGS.maxResolution;
     return {
       ...DEFAULT_TV_SETTINGS,
       ...saved,
+      maxResolution: validRes,
       bufferProfile:
         saved.bufferProfile && BUFFER_PROFILES[saved.bufferProfile]
           ? saved.bufferProfile

@@ -24,8 +24,11 @@ export interface BufferProfileConfig {
   manifestLoadingMaxRetry: number;
 }
 
+export type MaxResolutionId = 'max' | 'auto' | '1080p' | '720p';
+
 export interface TVSettings {
   bufferProfile: BufferProfileId;
+  maxResolution: MaxResolutionId;
   prefetchEnabled: boolean;
   webpOptimization: boolean;
   autoFullscreen: boolean;
