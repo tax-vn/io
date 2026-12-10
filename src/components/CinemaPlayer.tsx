@@ -110,9 +110,13 @@ export function CinemaPlayer({
   });
   const prefetchedNextRef = useRef(false);
 
-  const [playerMode, setPlayerMode] = useState<'hls' | 'embed'>(episode.m3u8 ? 'hls' : 'embed');
+  const [playerMode, setPlayerMode] = useState<'hls' | 'native' | 'embed'>(
+    episode.m3u8 ? 'hls' : 'embed'
+  );
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
+  const [loadingStage, setLoadingStage] = useState('Đang kết nối luồng phim...');
+  const [needsManualPlay, setNeedsManualPlay] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [bufferedEnd, setBufferedEnd] = useState(0);
@@ -127,6 +131,7 @@ export function CinemaPlayer({
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
   const [copiedM3u8, setCopiedM3u8] = useState(false);
 
+  const manualPlayBtnRef = useRef<HTMLButtonElement>(null);
   const profile = BUFFER_PROFILES[settings.bufferProfile];
 
   const showOsd = useCallback((text: string) => {
@@ -150,10 +155,15 @@ export function CinemaPlayer({
     }
   }, []);
 
-  // Reset mode when episode changes
+  // Reset playback state when episode changes, preserving a working playerMode if compatible
   useEffect(() => {
-    setPlayerMode(episode.m3u8 ? 'hls' : 'embed');
+    setPlayerMode((prev) => {
+      if (!episode.m3u8) return 'embed';
+      if (prev === 'embed' && !episode.embed) return 'hls';
+      return prev;
+    });
     setNextCountdown(null);
+    setNeedsManualPlay(false);
     setLevels([]);
     setCurrentLevel(-1);
     setCurrentTime(0);
@@ -181,130 +191,269 @@ export function CinemaPlayer({
     };
   }, []);
 
-  // Initialize HLS.js or Native HLS playback
+  // Initialize HLS.js, Native Android HLS, or Embed playback
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
 
-    const cleanupHls = () => {
-      if (hlsRef.current) {
-        hlsRef.current.destroy();
-        hlsRef.current = null;
-      }
-      try {
-        video.pause();
-      } catch {
-        // Ignore
-      }
-      video.removeAttribute('src');
-      try {
-        video.load();
-      } catch {
-        // Ignore
+    let startupWatchdog: number | null = null;
+    let disposed = false;
+
+    const clearWatchdog = () => {
+      if (startupWatchdog !== null) {
+        window.clearTimeout(startupWatchdog);
+        startupWatchdog = null;
       }
     };
 
-    if (playerMode !== 'hls' || !episode.m3u8) {
-      cleanupHls();
+    const cleanupVideo = () => {
+      clearWatchdog();
+      if (hlsRef.current) {
+        try {
+          hlsRef.current.destroy();
+        } catch {
+          // Ignore
+        }
+        hlsRef.current = null;
+      }
+      if (video) {
+        try {
+          video.pause();
+        } catch {
+          // Ignore
+        }
+        video.removeAttribute('src');
+        try {
+          video.load();
+        } catch {
+          // Ignore
+        }
+      }
+    };
+
+    if (playerMode === 'embed' || !episode.m3u8) {
+      cleanupVideo();
+      setIsBuffering(false);
+      setNeedsManualPlay(false);
       if (settings.autoFullscreen && episode.embed) {
         enterFullscreen(containerRef.current);
       }
       return;
     }
 
-    cleanupHls();
+    if (!video) return;
+
+    cleanupVideo();
     setIsBuffering(true);
+    setNeedsManualPlay(false);
+    setLoadingStage(
+      playerMode === 'native'
+        ? 'Đang mở luồng gốc trên trình phát thiết bị...'
+        : `Đang tải danh sách phát M3U8 (${profile.shortLabel})...`
+    );
     revealHud(true);
 
     if (settings.autoFullscreen) {
       enterFullscreen(containerRef.current);
     }
 
-    // Focus video surface for immediate remote Left/Right/OK control
     window.setTimeout(() => {
       videoRef.current?.focus();
     }, 60);
 
+    const attemptStartPlayback = () => {
+      if (disposed) return;
+      if (resumeTime > 5 && video.currentTime < 2) {
+        try {
+          video.currentTime = resumeTime;
+        } catch {
+          // Seek before metadata ignored
+        }
+      }
+      try {
+        video.playbackRate = playbackRate;
+      } catch {
+        // Ignore
+      }
+
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (disposed) return;
+            clearWatchdog();
+            setIsBuffering(false);
+            setNeedsManualPlay(false);
+          })
+          .catch(() => {
+            if (disposed) return;
+            // Autoplay blocked by Android TV/projector browser: STOP spinner & show instant OK play button
+            clearWatchdog();
+            setIsBuffering(false);
+            setNeedsManualPlay(true);
+            setHudVisible(true);
+            window.setTimeout(() => {
+              manualPlayBtnRef.current?.focus();
+            }, 40);
+          });
+      }
+    };
+
+    const fallbackNextMode = (reason: string) => {
+      if (disposed) return;
+      clearWatchdog();
+      const canNative = Boolean(
+        video.canPlayType('application/vnd.apple.mpegurl') ||
+          video.canPlayType('application/x-mpegURL')
+      );
+      if (playerMode === 'hls' && canNative) {
+        onToast(`${reason} Đang thử phát bằng trình phát gốc thiết bị (Native TV)...`, 'warning');
+        setPlayerMode('native');
+        return;
+      }
+      if (episode.embed) {
+        onToast(`${reason} Tự động chuyển sang trình phát dự phòng (Embed).`, 'warning');
+        setPlayerMode('embed');
+        return;
+      }
+      setIsBuffering(false);
+      setNeedsManualPlay(true);
+      onToast(`${reason} Hãy bấm "Mở VLC" hoặc "MX Player" bên dưới.`, 'warning');
+    };
+
+    // 12-second startup watchdog: never let projector sit forever on "Đang tải bộ nhớ đệm"
+    startupWatchdog = window.setTimeout(() => {
+      if (disposed) return;
+      if (video.readyState < 2) {
+        fallbackNextMode('Luồng HLS phản hồi quá chậm trên trình duyệt máy chiếu.');
+      } else if (video.paused) {
+        setIsBuffering(false);
+        setNeedsManualPlay(true);
+        setHudVisible(true);
+        window.setTimeout(() => {
+          manualPlayBtnRef.current?.focus();
+        }, 40);
+      }
+    }, 12000);
+
+    // Native HTML5 HLS mode (uses Android hardware Stagefright/ExoPlayer directly)
+    if (playerMode === 'native') {
+      video.src = episode.m3u8;
+      const onLoadedMeta = () => {
+        if (disposed) return;
+        setLoadingStage('Đã nạp phim, đang bắt đầu phát...');
+        attemptStartPlayback();
+      };
+      const onNativeError = () => {
+        if (disposed) return;
+        fallbackNextMode('Trình phát gốc không hỗ trợ luồng này.');
+      };
+      video.addEventListener('loadedmetadata', onLoadedMeta);
+      video.addEventListener('error', onNativeError);
+      return () => {
+        disposed = true;
+        video.removeEventListener('loadedmetadata', onLoadedMeta);
+        video.removeEventListener('error', onNativeError);
+        cleanupVideo();
+      };
+    }
+
+    // Standard HLS.js mode tuned specifically for Android Projector Chromium WebViews
     let networkRecoveries = 0;
     let mediaRecoveries = 0;
 
     if (Hls.isSupported()) {
       const hls = new Hls({
-        enableWorker: profile.enableWorker,
+        // CRITICAL for Chromium 66-85 projectors:
+        // - progressive: false forces battle-tested XMLHttpRequest instead of Fetch ReadableStream (which hangs on old WebViews)
+        // - enableWorker: false prevents WebView Blob Worker stalls
+        // - capLevelToPlayerSize: false avoids 0px height miscalculation inside padding-bottom boxes
+        // - testBandwidth: false skips extra startup probe
+        enableWorker: false,
         lowLatencyMode: false,
-        progressive: true,
+        progressive: false,
+        testBandwidth: false,
+        startFragPrefetch: false,
+        capLevelToPlayerSize: false,
         maxBufferLength: profile.maxBufferLength,
         maxMaxBufferLength: profile.maxMaxBufferLength,
         backBufferLength: profile.backBufferLength,
         maxBufferSize: profile.maxBufferSize,
-        startFragPrefetch: profile.startFragPrefetch,
         fragLoadingMaxRetry: profile.fragLoadingMaxRetry,
         manifestLoadingMaxRetry: profile.manifestLoadingMaxRetry,
-        fragLoadingTimeOut: 15000,
-        manifestLoadingTimeOut: 12000,
+        fragLoadingTimeOut: 12000,
+        manifestLoadingTimeOut: 10000,
         maxStarvationDelay: 2,
         maxLoadingDelay: 2,
-        highBufferWatchdogPeriod: 1,
-        abrEwmaDefaultEstimate: 800_000,
-        capLevelToPlayerSize: true,
+        abrEwmaDefaultEstimate: 600_000,
       });
 
       hlsRef.current = hls;
-      hls.loadSource(episode.m3u8);
-      hls.attachMedia(video);
+
+      // Official HLS.js sequence for older MSE: attachMedia FIRST, then loadSource on MEDIA_ATTACHED
+      hls.on(Hls.Events.MEDIA_ATTACHED, () => {
+        if (disposed) return;
+        hls.loadSource(episode.m3u8);
+      });
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_ev, data) => {
+        if (disposed) return;
         setLevels(data.levels || []);
         setCurrentLevel(-1);
-        if (resumeTime > 5) {
-          video.currentTime = resumeTime;
+        setLoadingStage('Đang nạp khung hình đầu tiên...');
+        attemptStartPlayback();
+      });
+
+      hls.on(Hls.Events.FRAG_BUFFERED, () => {
+        if (disposed) return;
+        clearWatchdog();
+        if (video.readyState >= 2) {
+          setIsBuffering(false);
         }
-        video.playbackRate = playbackRate;
-        video.play().catch(() => {
-          setHudVisible(true);
-        });
       });
 
       hls.on(Hls.Events.ERROR, (_ev, data) => {
-        if (!data.fatal) return;
+        if (disposed) return;
+        if (!data.fatal) {
+          if (data.details === 'bufferStalledError' && video.readyState < 2) {
+            setLoadingStage('Mạng đang chậm, đang cố nạp dữ liệu video...');
+          }
+          return;
+        }
 
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRecoveries < 3) {
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRecoveries < 2) {
           networkRecoveries++;
-          showOsd(`Đang khôi phục kết nối (${networkRecoveries}/3)...`);
+          showOsd(`Đang kết nối lại (${networkRecoveries}/2)...`);
+          setLoadingStage(`Đang kết nối lại luồng phát (${networkRecoveries}/2)...`);
           hls.startLoad();
           return;
         }
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
           mediaRecoveries++;
           showOsd('Đang phục hồi bộ giải mã video...');
+          setLoadingStage('Đang phục hồi bộ giải mã video...');
           hls.recoverMediaError();
           return;
         }
 
-        if (episode.embed) {
-          onToast('Nguồn HLS gặp sự cố, tự động chuyển sang trình phát dự phòng (Embed).', 'warning');
-          setPlayerMode('embed');
-        } else {
-          setIsBuffering(false);
-          onToast('Không thể phát nguồn HLS. Bạn có thể mở bằng VLC hoặc MX Player.', 'warning');
-        }
+        fallbackNextMode('Nguồn HLS gặp lỗi trên trình duyệt.');
       });
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = episode.m3u8;
-      const onLoaded = () => {
-        if (resumeTime > 5) {
-          video.currentTime = resumeTime;
-        }
-        video.playbackRate = playbackRate;
-        video.play().catch(() => {});
-      };
-      video.addEventListener('loadedmetadata', onLoaded, { once: true });
+
+      hls.attachMedia(video);
+    } else if (
+      video.canPlayType('application/vnd.apple.mpegurl') ||
+      video.canPlayType('application/x-mpegURL')
+    ) {
+      setPlayerMode('native');
     } else if (episode.embed) {
       setPlayerMode('embed');
+    } else {
+      setIsBuffering(false);
+      onToast('Trình duyệt không hỗ trợ HLS. Hãy mở bằng VLC hoặc MX Player.', 'warning');
     }
 
     return () => {
-      cleanupHls();
+      disposed = true;
+      cleanupVideo();
     };
     // Intentionally re-init on episode, playerMode, or buffer profile change
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -326,11 +475,39 @@ export function CinemaPlayer({
     return () => window.clearTimeout(t);
   }, [nextCountdown, nextEpisode, onSelectEpisode]);
 
+  const isVideoMode = (playerMode === 'hls' || playerMode === 'native') && Boolean(episode.m3u8);
+
+  const startManualPlayback = useCallback(() => {
+    const video = videoRef.current;
+    if (!video || !isVideoMode) return;
+    setNeedsManualPlay(false);
+    const p = video.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        setIsBuffering(false);
+        setNeedsManualPlay(false);
+        revealHud(true);
+      }).catch(() => {
+        onToast('Trình duyệt không thể phát trực tiếp. Hãy thử nút Native TV, Embed hoặc Mở VLC.', 'warning');
+        setNeedsManualPlay(true);
+      });
+    }
+  }, [isVideoMode, onToast, revealHud]);
+
   const togglePlayPause = useCallback(() => {
     const video = videoRef.current;
-    if (!video || playerMode !== 'hls') return;
+    if (!video || !isVideoMode) return;
     if (video.paused) {
-      video.play().catch(() => {});
+      setNeedsManualPlay(false);
+      video
+        .play()
+        .then(() => {
+          setIsBuffering(false);
+          setNeedsManualPlay(false);
+        })
+        .catch(() => {
+          setNeedsManualPlay(true);
+        });
       showOsd('Phát');
       revealHud(true);
     } else {
@@ -338,12 +515,12 @@ export function CinemaPlayer({
       showOsd('Tạm dừng');
       revealHud(false);
     }
-  }, [playerMode, revealHud, showOsd]);
+  }, [isVideoMode, revealHud, showOsd]);
 
   const seekBy = useCallback(
     (baseDelta: number, accelerate = false) => {
       const video = videoRef.current;
-      if (!video || playerMode !== 'hls') return;
+      if (!video || !isVideoMode) return;
 
       let delta = baseDelta;
       if (accelerate) {
@@ -369,13 +546,13 @@ export function CinemaPlayer({
       showOsd(`${delta > 0 ? `+${delta}s` : `${delta}s`} · ${formatTime(next)}`);
       revealHud(true);
     },
-    [currentTime, playerMode, revealHud, showOsd]
+    [currentTime, isVideoMode, revealHud, showOsd]
   );
 
   const adjustVolume = useCallback(
     (delta: number) => {
       const video = videoRef.current;
-      if (!video || playerMode !== 'hls') return;
+      if (!video || !isVideoMode) return;
       const nextVol = Math.min(1, Math.max(0, Math.round((video.volume + delta) * 100) / 100));
       video.volume = nextVol;
       video.muted = nextVol === 0;
@@ -383,16 +560,16 @@ export function CinemaPlayer({
       setMuted(video.muted);
       showOsd(`Âm lượng ${Math.round(nextVol * 100)}%`);
     },
-    [playerMode, showOsd]
+    [isVideoMode, showOsd]
   );
 
   const toggleMute = useCallback(() => {
     const video = videoRef.current;
-    if (!video || playerMode !== 'hls') return;
+    if (!video || !isVideoMode) return;
     video.muted = !video.muted;
     setMuted(video.muted);
     showOsd(video.muted ? 'Đã tắt tiếng' : `Âm lượng ${Math.round(video.volume * 100)}%`);
-  }, [playerMode, showOsd]);
+  }, [isVideoMode, showOsd]);
 
   const cycleQuality = useCallback(() => {
     const hls = hlsRef.current;
@@ -491,14 +668,14 @@ export function CinemaPlayer({
       }
 
       // Mute toggle
-      if ((key === 'm' || key === 'M') && playerMode === 'hls' && active?.tagName !== 'INPUT') {
+      if ((key === 'm' || key === 'M') && isVideoMode && active?.tagName !== 'INPUT') {
         e.preventDefault();
         toggleMute();
         return;
       }
 
       // Hardware Media Remote keys work regardless of focus inside detail modal
-      if (playerMode === 'hls') {
+      if (isVideoMode) {
         if (key === 'MediaPlayPause') {
           e.preventDefault();
           togglePlayPause();
@@ -575,7 +752,7 @@ export function CinemaPlayer({
 
       // Number keys 0-9 jump to 0%-90% when video surface is focused or fullscreen
       if (
-        playerMode === 'hls' &&
+        isVideoMode &&
         (videoFocused || isFullscreenActive()) &&
         /^[0-9]$/.test(key) &&
         duration > 0
@@ -593,7 +770,7 @@ export function CinemaPlayer({
       }
 
       // When focused inside the TV Control Bar, handle Left/Right inside bar and Up back to video
-      if (inControls && playerMode === 'hls') {
+      if (inControls && isVideoMode) {
         revealHud(true);
         if (key === 'ArrowLeft' || key === 'ArrowRight') {
           e.preventDefault();
@@ -615,7 +792,7 @@ export function CinemaPlayer({
       }
 
       // When video surface itself has focus (or fullscreen without control bar focus)
-      if (playerMode === 'hls' && (videoFocused || (isFullscreenActive() && !inControls))) {
+      if (isVideoMode && (videoFocused || (isFullscreenActive() && !inControls))) {
         if (key === 'ArrowLeft') {
           e.preventDefault();
           seekBy(-10, true);
@@ -668,10 +845,10 @@ export function CinemaPlayer({
     adjustVolume,
     duration,
     hudVisible,
+    isVideoMode,
     nextCountdown,
     nextEpisode,
     onSelectEpisode,
-    playerMode,
     prevEpisode,
     revealHud,
     seekBy,
@@ -708,12 +885,13 @@ export function CinemaPlayer({
         onMouseMove={() => revealHud(true)}
         className="relative block h-0 w-full overflow-hidden bg-black pb-[56.25%]"
       >
-        {playerMode === 'hls' && episode.m3u8 ? (
+        {isVideoMode ? (
           <>
             <video
               ref={videoRef}
               tabIndex={0}
               playsInline
+              preload="auto"
               data-tv-capture="true"
               onClick={togglePlayPause}
               onDoubleClick={() => {
@@ -723,6 +901,7 @@ export function CinemaPlayer({
               onPlay={() => {
                 setIsPlaying(true);
                 setIsBuffering(false);
+                setNeedsManualPlay(false);
                 revealHud(true);
               }}
               onPause={() => {
@@ -730,7 +909,11 @@ export function CinemaPlayer({
                 revealHud(false);
               }}
               onWaiting={() => setIsBuffering(true)}
-              onPlaying={() => setIsBuffering(false)}
+              onLoadedData={() => setIsBuffering(false)}
+              onPlaying={() => {
+                setIsBuffering(false);
+                setNeedsManualPlay(false);
+              }}
               onCanPlay={() => setIsBuffering(false)}
               onTimeUpdate={() => {
                 const v = videoRef.current;
@@ -780,13 +963,65 @@ export function CinemaPlayer({
               className="absolute inset-0 h-full w-full cursor-pointer bg-black focus:outline-none"
             />
 
-            {/* Buffering spinner */}
-            {isBuffering && (
-              <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/35">
+            {/* Buffering overlay with instant TV escape actions */}
+            {isBuffering && !needsManualPlay && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/55 px-4 text-center">
                 <div className="h-11 w-11 animate-spin rounded-full border-3 border-white/25 border-t-[#FACC15]" />
                 <span className="mt-3 text-sm font-medium text-zinc-100">
-                  Đang tải bộ nhớ đệm ({profile.shortLabel})...
+                  {loadingStage}
                 </span>
+                <div className="mt-4 flex flex-wrap items-center justify-center">
+                  {playerMode === 'hls' && episode.m3u8 && (
+                    <button
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => setPlayerMode('native')}
+                      className="mb-1.5 mr-2 h-9 rounded-lg border border-white/20 bg-[#181B25] px-3.5 text-xs font-medium text-white hover:bg-[#242938] whitespace-nowrap"
+                    >
+                      Chuyển Native TV
+                    </button>
+                  )}
+                  {episode.embed && (
+                    <button
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => setPlayerMode('embed')}
+                      className="mb-1.5 mr-2 h-9 rounded-lg border border-white/20 bg-[#181B25] px-3.5 text-xs font-medium text-white hover:bg-[#242938] whitespace-nowrap"
+                    >
+                      Chuyển sang Embed
+                    </button>
+                  )}
+                  {episode.m3u8 && (
+                    <button
+                      type="button"
+                      data-tv-focus="true"
+                      onClick={() => openExternalApp('vlc')}
+                      className="mb-1.5 h-9 rounded-lg bg-[#C2410C] px-3.5 text-xs font-semibold text-white hover:bg-[#9A3412] whitespace-nowrap"
+                    >
+                      Mở VLC
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Autoplay-blocked manual unlock overlay (1 OK press on projector remote) */}
+            {needsManualPlay && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/70 px-6 text-center">
+                <button
+                  ref={manualPlayBtnRef}
+                  type="button"
+                  autoFocus
+                  data-tv-focus="true"
+                  onClick={startManualPlayback}
+                  className="flex h-14 items-center rounded-xl border-2 border-[#FACC15] bg-[#E50914] px-7 text-base font-bold text-white shadow-2xl hover:bg-[#c80812] whitespace-nowrap"
+                >
+                  <Play className="mr-2.5 h-5 w-5" />
+                  <span>Nhấn OK để phát phim</span>
+                </button>
+                <p className="mt-3 max-w-md text-xs text-zinc-300">
+                  Trình duyệt máy chiếu yêu cầu bấm xác nhận để bắt đầu phát âm thanh và hình ảnh.
+                </p>
               </div>
             )}
 
@@ -803,18 +1038,20 @@ export function CinemaPlayer({
                 hudVisible ? 'opacity-100' : 'opacity-0'
               }`}
             >
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center justify-between">
                 <div className="min-w-0">
                   <div className="truncate font-[var(--font-display)] text-base font-bold text-white sm:text-lg">
                     {movie.name}
                   </div>
-                  <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-300">
-                    <span>{episode.name}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{episode.server}</span>
-                    <span aria-hidden="true">·</span>
+                  <div className="mt-0.5 flex flex-wrap items-center text-xs text-zinc-300">
+                    <span className="mr-2">{episode.name}</span>
+                    <span aria-hidden="true" className="mr-2">·</span>
+                    <span className="mr-2">{episode.server}</span>
+                    <span aria-hidden="true" className="mr-2">·</span>
                     <span className="font-mono tabular-nums text-zinc-200">
-                      Đệm +{bufferedAheadSec}s ({profile.shortLabel})
+                      {playerMode === 'native'
+                        ? `Native TV · Đệm +${bufferedAheadSec}s`
+                        : `Đệm +${bufferedAheadSec}s (${profile.shortLabel})`}
                     </span>
                   </div>
                 </div>
@@ -932,7 +1169,7 @@ export function CinemaPlayer({
                     )}
                   </button>
 
-                  {levels.length > 1 && (
+                  {playerMode === 'hls' && levels.length > 1 && (
                     <button
                       type="button"
                       data-tv-focus="true"
@@ -1033,7 +1270,7 @@ export function CinemaPlayer({
       <div className="flex flex-wrap items-center justify-between border-b border-[#232735] bg-[#101219] px-5 py-3">
         <div className="mb-1.5 mr-4 flex min-w-0 items-center text-sm text-zinc-300">
           <span className="mr-2 font-mono text-xs font-semibold uppercase tracking-wide text-[#FACC15]">
-            {playerMode === 'hls' ? 'HLS M3U8' : 'EMBED'}
+            {playerMode === 'hls' ? 'HLS M3U8' : playerMode === 'native' ? 'NATIVE TV' : 'EMBED'}
           </span>
           <span aria-hidden="true" className="mr-2 text-zinc-600">
             ·
@@ -1044,14 +1281,48 @@ export function CinemaPlayer({
         </div>
 
         <div className="flex flex-wrap items-center">
-          {episode.m3u8 && episode.embed && (
+          {episode.m3u8 && (
+            <>
+              <button
+                type="button"
+                data-tv-focus="true"
+                onClick={() => setPlayerMode('hls')}
+                className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  playerMode === 'hls'
+                    ? 'border-[#FACC15] bg-[#E50914] text-white'
+                    : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
+                }`}
+              >
+                HLS
+              </button>
+
+              <button
+                type="button"
+                data-tv-focus="true"
+                onClick={() => setPlayerMode('native')}
+                className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  playerMode === 'native'
+                    ? 'border-[#FACC15] bg-[#E50914] text-white'
+                    : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
+                }`}
+              >
+                Native TV
+              </button>
+            </>
+          )}
+
+          {episode.embed && (
             <button
               type="button"
               data-tv-focus="true"
-              onClick={() => setPlayerMode((m) => (m === 'hls' ? 'embed' : 'hls'))}
-              className="mb-1.5 mr-2 h-9 rounded-lg border border-[#2A2F3E] bg-[#181B25] px-3.5 text-xs font-medium text-zinc-100 transition-colors hover:bg-[#222736] whitespace-nowrap shrink-0"
+              onClick={() => setPlayerMode('embed')}
+              className={`mb-1.5 mr-2 h-9 rounded-lg border px-3 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                playerMode === 'embed'
+                  ? 'border-[#FACC15] bg-[#E50914] text-white'
+                  : 'border-[#2A2F3E] bg-[#181B25] text-zinc-200 hover:bg-[#222736]'
+              }`}
             >
-              {playerMode === 'hls' ? 'Đổi sang Embed' : 'Đổi sang HLS'}
+              Embed
             </button>
           )}
 

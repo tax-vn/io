@@ -302,7 +302,7 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
-        'hls.js': path.resolve(__dirname, 'node_modules/hls.js/dist/hls.light.min.mjs'),
+        'hls.js': path.resolve(__dirname, 'node_modules/hls.js/dist/hls.min.mjs'),
       },
     },
     build: {
