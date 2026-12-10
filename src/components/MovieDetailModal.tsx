@@ -29,7 +29,8 @@ interface MovieDetailModalProps {
     resolvedPoster: string,
     ep: { name: string; slug: string; server: string },
     currentTime: number,
-    duration: number
+    duration: number,
+    silent?: boolean
   ) => void;
   onToast: (text: string, tone?: 'neutral' | 'success' | 'warning') => void;
   onClose: () => void;
@@ -184,7 +185,7 @@ export function MovieDetailModal({
         historyEntry && historyEntry.epName === epName ? historyEntry.duration : 0
       );
 
-      modalScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+      modalScrollRef.current?.scrollTo(0, 0);
     },
     [historyEntry, movie, onUpdateHistory, resolvedPoster, servers]
   );
@@ -280,7 +281,9 @@ export function MovieDetailModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/90 px-3 py-5 sm:px-6"
+      className={`fixed inset-0 z-40 flex items-start justify-center overflow-y-auto px-3 py-5 sm:px-6 ${
+        activeEpisode ? 'bg-[#08090C]' : 'bg-black/90'
+      }`}
     >
       <div className="relative my-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#262B3A] bg-[#12141B] shadow-2xl">
         <button
@@ -316,7 +319,8 @@ export function MovieDetailModal({
                   server: activeEpisode.server,
                 },
                 time,
-                dur
+                dur,
+                true
               )
             }
             onSelectEpisode={(targetEp) =>

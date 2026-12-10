@@ -207,7 +207,13 @@ export default function App() {
     opener();
   }, []);
 
+  const historyRef = useRef(history);
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
   const handleCloseDetail = useCallback(() => {
+    setHistory(historyRef.current);
     setActiveMovieSlug(null);
     restoreFocus();
   }, [restoreFocus]);
@@ -343,11 +349,21 @@ export default function App() {
       resolvedPoster: string,
       ep: { name: string; slug: string; server: string },
       currentTime: number,
-      duration: number
+      duration: number,
+      silent = false
     ) => {
-      setHistory((prev) =>
-        upsertHistoryItem(prev, movie, resolvedPoster, ep, currentTime, duration)
+      const next = upsertHistoryItem(
+        historyRef.current,
+        movie,
+        resolvedPoster,
+        ep,
+        currentTime,
+        duration
       );
+      historyRef.current = next;
+      if (!silent) {
+        setHistory(next);
+      }
     },
     []
   );
@@ -912,12 +928,12 @@ export default function App() {
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="pointer-events-none fixed bottom-14 right-5 z-50 flex flex-col gap-2"
+          className="pointer-events-none fixed bottom-14 right-5 z-50 flex flex-col"
         >
           {toasts.map((t) => (
             <div
               key={t.id}
-              className={`rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ${
+              className={`mb-2 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl ${
                 t.tone === 'success'
                   ? 'border-emerald-700/70 bg-[#102018] text-emerald-100'
                   : t.tone === 'warning'
