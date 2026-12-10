@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1E29" />
+      <stop offset="100%" stop-color="#090B10" />
+    </linearGradient>
+    <linearGradient id="redPlay" x1="18" y1="16" x2="44" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF1E29" />
+      <stop offset="100%" stop-color="#C80711" />
+    </linearGradient>
+    <linearGradient id="goldBeam" x1="32" y1="18" x2="50" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#EAB308" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg)" stroke="#3B4254" stroke-width="2" />
+  <!-- Golden film-frame notch accent -->
+  <path
+    d="M31 19H43C44.1 19 45 19.9 45 21V28.2L31 20.4V19ZM45 35.8V43C45 44.1 44.1 45 43 45H31V43.6L45 35.8Z"
+    fill="url(#goldBeam)"
+  />
+  <!-- Golden projector apex -->
+  <path d="M35.5 23.8L49.5 32L35.5 40.2C38.5 36.2 38.5 27.8 35.5 23.8Z" fill="url(#goldBeam)" />
+  <!-- Bold crimson cinema play mark -->
+  <path d="M18.5 16.5L42.5 32L18.5 47.5V16.5Z" fill="url(#redPlay)" />
+  <path d="M24.8 25.4L35.2 32L24.8 38.6V25.4Z" fill="#0B0D12" />
+</svg>

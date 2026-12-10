@@ -439,9 +439,18 @@ export default function App() {
             type="button"
             data-tv-focus="true"
             onClick={handleHomeReset}
-            className="mr-6 font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0"
+            className="mr-6 flex items-center font-[var(--font-display)] text-2xl font-extrabold tracking-tight text-[#F4F5F7] whitespace-nowrap shrink-0"
           >
-            <span className="text-[#E50914]">KK</span>Phim
+            <img
+              src="./favicon-64.png"
+              alt=""
+              aria-hidden="true"
+              referrerPolicy="no-referrer"
+              className="mr-2.5 h-8 w-8 rounded-lg object-cover shrink-0"
+            />
+            <span>
+              <span className="text-[#E50914]">KK</span>Phim
+            </span>
           </button>
 
           <nav
